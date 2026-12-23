@@ -1,0 +1,49 @@
+# RUSTWAKE
+
+A cel-shaded, cockpit-view mech duel in an open desert basin. You pilot the *Heron*; the furnace-driven
+*Thresher* is waiting. Break its balance, get in close, and take its arm.
+
+All machines, names, models, textures, sound and music are original and generated in code.
+
+## Run
+
+    npm install
+    npm start        # serves http://localhost:8123 and opens Chrome
+
+Press any button on the DualShock 4 (USB or Bluetooth) once so that the browser exposes it.
+`PORT=9000 npm start` changes the port.
+
+## Controls
+
+| Action | DualShock 4 | Keyboard / mouse |
+|---|---|---|
+| Move | L stick | WASD |
+| Look / shift aim while locked | R stick | Mouse |
+| Jump, hold for thrusters | ✕ | Space |
+| Quick dash, hold to boost | ○ | Shift |
+| Beam rifle | R2 | Left click / F |
+| Vulcans | R1 | Q |
+| Saber combo | □ | E / right click |
+| Charged lunge (hold, release) | △ | R |
+| Shield; just before impact = parry | L2 | C |
+| Target lock | L1 | Tab |
+| Level the view | R3 | V |
+| Pause / quit to title | OPTIONS / SHARE | Esc / Backspace |
+
+## How the duel works
+
+1. Beams, vulcans, slashes, parries and won blade locks fill the Thresher's **balance** gauge.
+2. When it is full the Thresher is **open**: slash to break a shoulder. Hold left or right to choose the side.
+3. It fights harder from then on. Open it a second time and the exposed arm comes off.
+
+- White flash: can be guarded or parried. Red flash: evade.
+- Caught by the arc lash: slash to cut it. Blades crossed: mash slash.
+- Teal beacons mark one-use supply crates (ammunition, shield, repairs).
+
+## Source
+
+`src/main.js` game flow, cameras, rendering · `player.js` `enemy.js` combat · `mech.js` models and poses ·
+`world.js` terrain and sky · `toon.js` cel shading · `fx.js` effects · `cockpit.js` first-person layers ·
+`hud.js` overlay · `audio.js` synthesised sound and score · `input.js` controller mapping
+
+Difficulty values are in the `DIFF` table at the top of `src/main.js`. Adding `?test` to the URL exposes `window.game`.

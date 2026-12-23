@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RUSTWAKE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#0b0f12;overflow:hidden;cursor:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{pointer-events:none}
+#err{position:fixed;inset:auto 0 0 0;color:#ffd9a0;background:#400c;font:13px Menlo,monospace;white-space:pre-wrap;padding:12px;display:none;z-index:9}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="hud"></canvas><div id="err"></div>
+<script>addEventListener('error',e=>{const d=document.getElementById('err');d.style.display='block';d.textContent+=(e.message||'load error')+'\n'})</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

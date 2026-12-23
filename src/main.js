@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { World } from './world.js';
+import { Player, EYE } from './player.js';
+import { Enemy } from './enemy.js';
+import { Arms, Cockpit } from './cockpit.js';
+import { FX } from './fx.js';
+import { Sound } from './audio.js';
+import { Input } from './input.js';
+import { Hud } from './hud.js';
+import { clamp, damp, lerp, rand, smooth } from './util.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = new URLSearchParams(location.search);
+const DIFF = [{ dmg: .7, wind: 1.3, aggr: .8, evade: .3, block: .25, bal: .72, open: 6, spread: .035, lead: .4, combo: .3, hints: true }, { dmg: 1.25, wind: 1, aggr: 1, evade: .55, block: .45, bal: .42, open: 4.5, spread: .022, lead: .75, combo: .55, hints: true }, { dmg: 1.6, wind: .8, aggr: 1.4, evade: .75, block: .6, bal: .4, open: 3.4, spread: .015, lead: 1, combo: .8, hints: false }];
+
+const FINAL = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, flash: { value: 0 }, hurt: { value: 0 }, speed: { value: 0 }, glitch: { value: 0 }, impact: { value: 0 }, fade: { value: 0 }, bars: { value: 0 }, cock: { value: 0 }, asp: { value: 1.6 } },
+  vertexShader: `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t,flash,hurt,speed,glitch,impact,fade,bars,cock,asp; varying vec2 v; float h(float n){ return fract(sin(n*127.1)*43758.5); }
+    void main(){ vec2 u=v; float row=floor(v.y*42.); float j=step(1.-glitch*.55,h(row+floor(t*24.)))*glitch; u.x+=(h(row*3.+floor(t*30.))-.5)*.09*j; vec2 p=v-.5; float r=length(p*vec2(asp,1.)); vec2 ca=p*(.002*cock+.012*glitch+.006*hurt)*r;
+      vec3 c=vec3(texture2D(tDiffuse,u+ca).r,texture2D(tDiffuse,u).g,texture2D(tDiffuse,u-ca).b);
+      float a=atan(p.y,p.x*asp)/6.2832+.5; float n=a*150., i=floor(n), f=abs(fract(n)-.5)*2.; float s=h(i+floor(t*16.)*7.); float ln=step(.62,s)*step(f,(r-.42-s*.22)*2.6); c=mix(c,vec3(1.,.97,.9),ln*speed*.75);
+      float l=dot(c,vec3(.3,.6,.1)); vec3 im=mix(vec3(.02,.01,.03),vec3(1.1,1.05,.95),step(.32,l)); im=mix(im,vec3(1.)-im,step(.5,fract(t*11.))); c=mix(c,im,step(.5,impact));
+      c+=vec3(.9,.12,.05)*hurt*smoothstep(.35,.95,r)*.8; c=mix(c,vec3(1.,.97,.9),flash); c*=1.-.22*smoothstep(.55,1.1,r); c*=1.-cock*.025*step(.5,fract(v.y*270.));
+      if(v.y<bars||v.y>1.-bars) c=vec3(0.); c*=1.-fade; gl_FragColor=vec4(c,1.); }` };
+
+class Game {
+  state = 'title'; stateT = 0; time = 0; slow = 1; slowT = 0; stop = 0; shakeA = 0; speed = 0; glitch = 0; hurt = 0; flashA = 0; impactA = 0; fade = 1; bars = 0; hitMark = 0; lines = []; tip = null; tips = []; card = null; clash = null; cine = null; di = 1; diff = DIFF[1]; paused = false; cutLen = .36; stat = {}; hitDir = null; fov = 62;
+  constructor() {
+    const c = document.getElementById('gl'); this.r = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, .5, 4000); this.camera.rotation.order = 'YXZ'; this.vmCam = new THREE.PerspectiveCamera(62, 1, .1, 100); this.ckCam = new THREE.PerspectiveCamera(70, 1, .05, 20);
+    this.input = new Input(c); this.snd = new Sound(); this.world = new World(this.scene); this.fx = new FX(this.scene, this.world); this.arms = new Arms(); this.ck = new Cockpit(); this.player = new Player(this); this.enemy = new Enemy(this); this.hud = new Hud(document.getElementById('hud'));
+    this.comp = new EffectComposer(this.r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); const rp = (s, cam) => { const p = new RenderPass(s, cam); p.clear = false; p.clearDepth = true; return p; };
+    this.comp.addPass(new RenderPass(this.scene, this.camera)); this.comp.addPass(this.pArms = rp(this.arms.scene, this.vmCam)); this.comp.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .42, .5, 1.0)); this.comp.addPass(this.pCk = rp(this.ck.scene, this.ckCam)); this.comp.addPass(this.fin = new ShaderPass(FINAL)); this.comp.addPass(new OutputPass());
+    addEventListener('resize', () => this.resize()); this.resize(); for (const ev of ['keydown', 'mousedown']) addEventListener(ev, () => this.snd.start()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'fight') this.paused = true; });
+    this.player.rig.ghost(false); this.set('title');
+  }
+  resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, Math.sqrt(4.2e6 / (w * h))) * (this.q || 1); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.comp.setPixelRatio(pr); this.comp.setSize(w, h); for (const c of [this.camera, this.vmCam, this.ckCam]) { c.aspect = w / h; c.updateProjectionMatrix(); } this.ck.root.scale.x = clamp(w / h / 1.6, .7, 1.5); this.hud.resize(w, h, Math.min(devicePixelRatio, 2)); this.fin.uniforms.asp.value = w / h; }
+  set(s) { this.state = s; this.stateT = 0; }
+  best() { try { return Number(localStorage.getItem('rustwake.best.' + this.di)) || 0; } catch { return 0; } }
+  say(who, text, life = 2.5) { this.lines = this.lines.filter(l => (l.who === 'system') !== (who === 'system')); this.lines.push({ who, text, life, t: 0 }); }
+  shake(k) { this.shakeA = Math.max(this.shakeA, k); }
+  impact(stop, k = .5) { this.stop = Math.max(this.stop, stop); this.shake(k); this.flashA = Math.max(this.flashA, .22 * k); }
+  crush(p) { this.fx.dust(V(p.x, this.world.floor(p.x, p.z) + 1, p.z), 12, 5, 12, 8); this.snd.noise(.4, 'lowpass', 900, 120, .4); this.shake(.12); }
+  // ---------------------------------------------------------------- flow
+  launch(skip) { this.diff = DIFF[this.di]; this.fx.clear(); this.world.reset(); this.player.reset(); this.enemy.reset(); this.player.rig.shield.visible = true; this.stat = { beam: 0, saber: 0, parry: 0, time: 0 }; this.clash = null; this.card = null; this.lines = []; this.tips = []; this.tip = null; this.slow = 1; this.slowT = 0; if (skip) return this.begin(); this.set('intro'); this.beat = 0; this.fade = 1; }
+  begin() { this.set('fight'); this.bars = 0; this.glitch = 1; this.flashA = .6; this.enemy.go('idle', 1.4); this.card = { text: 'ENGAGE', sub: 'Close in and take its arm', t: 0, life: 1.6 }; this.tips = [[2.2, '{rifle} rifle and {vulcan} vulcans wear down its balance'], [8, '{boost} to dash. Hold it to boost'], [15, '{slash} closes the gap and slashes. Chain up to three'], [23, 'White flash: {guard} to guard, late for a parry'], [31, 'Red flash: cannot be blocked. {boost} out of the way'], [40, 'Hold {heavy}, release for a charged lunge'], [50, 'Teal beacons mark supply crates: ammo, shield, repairs']]; this.say('ops', 'Heron, target ahead. Break its balance, then go for the arm.', 4); }
+  opened() { this.impact(.12, .8); this.snd.boom(.6); this.fx.boom(this.enemy.center(), .8); this.slow = .45; this.slowT = .35; this.say(this.enemy.exposed ? 'pilot' : 'ops', this.enemy.exposed ? 'Now! That arm is mine!' : 'It lost its footing! Get in there!', 2.4); }
+  startClash(heavy) { if (this.clash) return; const p = this.player, e = this.enemy; p.atk = null; p.charge = 0; e.go('clash', 9); this.arms.cut = -1; this.arms.mode = 'saber'; this.clash = { k: .45, t: 0 }; this.snd.clash(); this.impact(.08, .8); this.say('pilot', 'Hold... hold!', 1.6); }
+  doClash(dt) {
+    const c = this.clash, p = this.player, e = this.enemy; c.t += dt; c.k -= dt * (.3 + .1 * this.di + this.enemy.rage * .05); if (this.input.hit('slash') || this.input.hit('heavy')) { c.k += .085; this.snd.zap(); } const d = p.pos.clone().sub(e.pos).setY(0).normalize(), want = e.pos.clone().addScaledVector(d, 15); p.pos.x = damp(p.pos.x, want.x, 14, dt); p.pos.z = damp(p.pos.z, want.z, 14, dt); p.vel.set(0, p.vel.y, 0); e.vel.set(0, 0, 0); e.rig.pose('guard', 14);
+    const at = p.eye.addScaledVector(p.aim, 11).add(V(0, .3, 0)); if (Math.random() < dt * 40) this.fx.sparks(at, 5, 38); this.fx.flash(at, .12 + Math.random() * .12); this.shake(.3); this.input.rumble(.4, .7, 60); if (Math.random() < dt * 9) this.snd.noise(.12, 'highpass', 3000, 5000, .22);
+    if (c.k >= 1 || c.k <= 0 || c.t > 4) { const win = c.k >= .5; this.clash = null; this.snd.clash(); this.impact(.1, 1); if (win) { this.arms.swing(1); this.cutLen = .36; e.vel.addScaledVector(d, -50); e.go('hurt', 1.1); e.addBal(30); this.say('pilot', 'Too slow!', 1.4); } else { p.damage({ dmg: 85, from: e.pos, unblock: true, sure: true, push: 60 }); e.go('hurt', .4); } }
+  }
+  breakShoulder(side) {
+    const e = this.enemy, at = e.rig.world('sh' + side), out = at.clone().sub(e.pos).setY(0).normalize(); this.impact(.2, 1.2); this.impactA = .13; this.snd.sever(); this.snd.boom(.8); this.fx.boom(at, 1); this.fx.sparks(at, 70, 70); this.fx.toss(e.rig.pads[side], out.multiplyScalar(22).add(V(0, 26, 0)), V(5, 3, 6), () => this.snd.land()); e.rig.joints[side].visible = true; e.exposed = side; e.bal = 0; e.hp = Math.min(e.hp, 1400); this.slow = .3; this.slowT = .7; e.vel.addScaledVector(e.fwd, -58); e.go('hurt', 1.2); e.rig.eye.color.set('#ff5a3c').multiplyScalar(2.2); this.card = { text: 'SHOULDER BROKEN', sub: 'The joint is exposed. Finish it.', t: 0, life: 1.7 }; this.say('ops', 'The joint is bare! One more opening and that arm comes off!', 3.5);
+  }
+  sever(side) { this.stat.time = this.fightT; this.stat.side = side; const p = this.player, s = this.stat.time / 60 + p.taken / 450 - this.stat.parry * .12 - this.di * .5; this.stat.rank = s < 2.2 ? 'S' : s < 3.6 ? 'A' : s < 5.2 ? 'B' : 'C'; try { const b = this.best(); if (!b || this.stat.time < b) localStorage.setItem('rustwake.best.' + this.di, this.stat.time); } catch { /* storage unavailable */ } this.lines = []; this.card = null; this.fx.shots.forEach(q => this.scene.remove(q.g)); this.fx.shots = []; this.set('sever'); this.beat = 0; this.cutSide = side; this.enemy.lash.hide(); this.snd.sever(); this.impactA = .16; this.stop = .16; this.input.rumble(1, 1, 500); }
+  lose() { this.set('lost'); this.glitch = 1; this.snd.boom(1); this.snd.alarm(); this.slow = 1; this.input.rumble(1, 1, 700); this.say('ops', 'Heron! Heron, respond!', 2.5); }
+  look(pos, at, fov, roll = 0) { const c = this.camera; const y = this.world.floor(pos.x, pos.z) + 1.5; c.position.set(pos.x, Math.max(y, pos.y), pos.z); c.lookAt(at); c.rotateZ(roll); this.fov = fov; }
+  // ---------------------------------------------------------------- exterior scenes
+  titleScene(dt) {
+    const p = this.player, e = this.enemy, t = this.time * .06; p.pos.set(-7, 0, -128); p.pos.y = this.world.floor(-7, -128); p.rig.root.position.copy(p.pos); p.rig.root.rotation.y = .1; p.rig.pose({ torso: [0, -.2, 0], shR: [-.25, 0, -.3], elR: [-.35, 0, 0], haR: [.9, 0, 0], shL: [-.5, 0, .3], elL: [-.9, 0, 0], head: [0, -.3, 0] }, 5); p.rig.blade.visible = false; p.rig.rifle.visible = true; p.rig.update(dt); e.pos.set(8, 0, -30); e.pos.y = this.world.floor(8, -30); e.yaw = 3.2; e.vel.set(0, 0, 0); e.rig.pose('idle', 5); e.body(dt, false);
+    this.look(V(-1 + Math.sin(t) * 5, p.pos.y + 7, -161), V(5, p.pos.y + 14, -90), 46);
+  }
+  introScene(dt) {
+    const T = this.stateT, p = this.player, e = this.enemy, on = n => this.beat < n && (this.beat = n, true); this.bars = .1; p.rig.blade.visible = false; p.rig.rifle.visible = true; p.rig.root.position.copy(p.pos); p.rig.root.rotation.y = p.yaw; e.vel.set(0, 0, 0); this.fade = T < .5 ? 1 - T / .5 : 0;
+    if (T < 3) { if (on(1)) { p.rig.pose('kneel'); p.rig.snap(); this.say('ops', 'Survey team went quiet an hour ago. Only one frame on the sand.', 2.8); } p.rig.update(dt); e.body(dt, false); this.look(V(16 - T * 2.5, p.pos.y + 3, p.pos.z + 26), V(0, p.pos.y + 9, p.pos.z), 48); }
+    else if (T < 5.6) { if (on(2)) { e.rig.pose('idle', 4); this.say('pilot', 'I see it. Furnace core, heavy blade... and it sees me.', 2.5); this.snd.boom(.4); } e.yaw = Math.PI; e.body(dt, false); if (Math.random() < dt * 20) this.fx.dust(e.pos.clone().add(V(rand(-14, 14), 0, rand(-14, 14))), 1, 3, 6, 3); const k = (T - 3) / 2.6; this.look(V(-9 + k * 4, e.pos.y + 3 + k * 4, e.pos.z - 30 + k * 6), V(0, e.pos.y + 12 + k * 3, e.pos.z), 42 - k * 8, .05); }
+    else if (T < 7.8) { if (on(3)) { p.rig.pose('aim', 3.2); this.snd.dash(); this.say('pilot', 'Heron, standing up.', 2); } p.rig.update(dt); if (Math.random() < dt * 25) this.fx.dust(p.pos, 1, 6, 10, 3); const k = (T - 5.6) / 2.2; this.look(V(15, p.pos.y + 4 + k * 10, p.pos.z + 24 - k * 6), V(0, p.pos.y + 10 + k * 6, p.pos.z), 50 - k * 16, -.06); this.flashA = Math.max(0, (k - .93) * 12); } else this.begin();
+    if (T > .6 && (this.input.hit('jump') || this.input.hit('pause') || this.input.hit('rifle'))) this.begin();
+  }
+  severScene(dt) {
+    const T = this.state === 'result' ? 6.4 + this.stateT : this.stateT, // the results screen holds on the last shot
+      p = this.player, e = this.enemy, s = this.cutSide, on = n => this.beat < n && (this.beat = n, true), rig = p.rig; this.speed = T < 1 ? 1 : 0;
+    if (on(1)) { this.ax = p.pos.clone().sub(e.pos).setY(0).normalize(); this.mid = e.pos.clone(); rig.rifle.visible = false; rig.blade.visible = true; e.yaw = Math.atan2(this.ax.x, this.ax.z); e.vel.set(0, 0, 0); p.vel.set(0, 0, 0); rig.pose('sweepW'); rig.snap(); this.snd.swing(.5); this.tr ||= new this.Trail(this.scene, '#ffb050', 30); }
+    this.bars = damp(this.bars, .11, 9, dt); const ax = this.ax, sd = V(-ax.z, 0, ax.x), k = smooth(.05, .62, T), pass = lerp(27, -25, k), gy = q => this.world.floor(q.x, q.z), off = s === 'R' ? 7 : -7; // slide past on the side of the arm that goes
+    const pp = this.mid.clone().addScaledVector(ax, pass).addScaledVector(sd, off * (T < .2 ? .7 : 1)); pp.y = gy(pp); p.pos.copy(pp); rig.root.position.copy(pp); rig.root.rotation.y = Math.atan2(-ax.x, -ax.z);
+    if (T > .22) rig.pose('sweepH', T < .7 ? 22 : 4); if (T > 3.4) rig.pose({ ...{ torso: [.1, .2, 0], shR: [-.5, 0, -.9], elR: [-.1, 0, 0], haR: [1, 0, 0], shL: [-.3, 0, .4], hipR: [-.5, 0, -.2], kneeR: [.8, 0, 0] } }, 3); rig.update(dt, 0); if (T > .18 && T < .62) this.tr.push(rig.world('haR', [0, 0, 2]), rig.world('haR', [0, 0, 12.5])); this.tr.update(dt, .5); if (T < .7 && Math.random() < dt * 110) this.fx.dust(pp, 1, 3, 14, 4);
+    if (T >= .34 && on(2)) { // contact
+      const sh = e.rig.j['sh' + s], at = e.rig.world('sh' + s); this.impactA = .12; this.stop = .14; this.flashA = .8; this.snd.boom(1); this.snd.sever(); this.fx.boom(at, .9); this.fx.sparks(at, 90, 70); this.arm = sh; this.fx.toss(sh, sd.clone().multiplyScalar(off * .9).add(V(0, 38, 0)).addScaledVector(ax, -7), V(2.2, 1.1, 5), n => { this.snd.land(); this.shake(.6); }); this.fx.debris.at(-1).smoke = true; e.rig.pose('hurt', 14); this.input.rumble(1, 1, 400); }
+    if (T > .34 && T < 5 && Math.random() < dt * 26) this.fx.sparks(e.rig.world('torso', [s === 'R' ? -2.9 : 2.9, 4.5, 0]), 6, 26); if (T > 2.6) e.rig.pose('kneel', 3.5); e.body(dt, false);
+    if (T > 3.1 && on(3)) { this.snd.land(); this.fx.dust(e.pos, 26, 7, 18, 6); }
+    // three shots: the pass, the arm in the air, the aftermath
+    if (T < 1.15) { this.slow = T < .3 ? .55 : .2; const c = this.mid.clone().addScaledVector(sd, off * 5.6).addScaledVector(ax, 10); c.y = this.mid.y + 5; this.look(c, this.mid.clone().add(V(0, 11, 0)).addScaledVector(sd, off * .5), 50, .1); }
+    else if (T < 2.9) { this.slow = .62; const a = this.arm.position, c = this.mid.clone().addScaledVector(sd, off * 4.5).addScaledVector(ax, 26); c.y = gy(c) + 2.5; this.look(c, a.clone().add(V(0, -1, 0)), 40, -.08); }
+    else { this.slow = 1; const k2 = clamp((T - 2.9) / 4), c = this.mid.clone().addScaledVector(ax, -64 - k2 * 6).addScaledVector(sd, -off * 3.2); c.y = gy(c) + 4 + k2 * 2; this.look(c, this.mid.clone().addScaledVector(ax, -16).addScaledVector(sd, off * .25).add(V(0, 9.5, 0)), 44); if (T > 3.6 && on(4)) this.card = { text: 'SEVERED', sub: s === 'R' ? 'Blade arm down' : 'Lash arm down', t: 0, life: 2 }; if (T > 4 && on(5)) this.say('pilot', 'It is over. Stay down.', 2.4); }
+    if (T > 6.4 && this.state === 'sever') this.set('result');
+  }
+  testShot = s => {
+    if (this.state !== 'fight') return false; if (s.owner === 'player') { const e = this.enemy, dx = s.p.x - e.pos.x, dz = s.p.z - e.pos.z, y = s.p.y - e.pos.y; if (dx * dx + dz * dz < 24 && y > 0 && y < 20) { e.takeShot(s); return true; } }
+    else { const p = this.player, dx = s.p.x - p.pos.x, dz = s.p.z - p.pos.z, y = s.p.y - p.pos.y; if (dx * dx + dz * dz < 17 && y > 0 && y < 18) { p.damage({ dmg: s.dmg, from: s.p.clone().addScaledVector(s.v, -.1), push: 2 }); return true; } } return false; };
+  // ---------------------------------------------------------------- frame
+  tick(raw) {
+    const I = this.input; I.update(); if (I.device === 'pad' && I.pad?.buttons.some(b => b.pressed)) this.snd.start(); raw = Math.min(raw, .05);
+    if (this.state === 'fight' && I.hit('pause')) { this.paused = !this.paused; this.snd.blip(); } else if (this.paused && I.hit('back')) { this.paused = false; this.fx.clear(); this.lines = []; this.card = null; this.clash = null; this.enemy.reset(); this.player.reset(); this.set('title'); }
+    if (this.paused) { I.takeMouse(); this.snd.loops(0, 0); this.snd.intensity = 0; return; }
+    this.slowT -= raw; if (this.slowT <= 0 && this.state !== 'sever') this.slow = 1; let dt = raw * this.slow; if (this.stop > 0) { this.stop -= raw; dt = 0; } const S = this.state, p = this.player, e = this.enemy; this.time += raw; this.stateT += S === 'sever' ? dt * (this.stateT > .3 && this.stateT < 1.15 ? 1.5 : 1.15) : dt;
+    const ext = ['title', 'intro', 'sever', 'result'].includes(S); p.rig.ghost(!ext);
+    if (S === 'title') { if (I.hit('left')) { this.di = Math.max(0, this.di - 1); this.snd.blip(700); } if (I.hit('right')) { this.di = Math.min(2, this.di + 1); this.snd.blip(900); } this.fade = damp(this.fade, 0, 3, raw); this.bars = 0; this.titleScene(dt); if (this.stateT > .4 && I.hit('jump')) { this.snd.supply(); this.launch(); } }
+    else if (S === 'intro') this.introScene(dt); else if (S === 'fight') this.fight(dt);
+    else if (S === 'sever' || S === 'result') { this.severScene(dt); if (S === 'result' && this.stateT > .8 && (I.hit('jump') || I.hit('rifle'))) { this.bars = 0; this.fx.clear(); e.reset(); p.reset(); this.set('title'); this.fade = 1; } }
+    else if (S === 'lost') { this.stateT > 1 && (this.glitch = .8); p.update(dt, I, false); e.update(dt); this.fade = clamp((this.stateT - 1) / 1.5) * .7; if (this.stateT > 1.8) { if (I.hit('jump')) { this.fade = 0; this.launch(true); } else if (I.hit('boost')) { this.fx.clear(); e.reset(); p.reset(); this.set('title'); this.fade = 1; } } }
+    if (S !== 'fight' && S !== 'lost') I.takeMouse(); this.fx.update(dt, this.testShot);
+    // first-person camera
+    const now = this.state, fp = now === 'fight' || now === 'lost'; if (fp) { const c = this.camera, ph = p.rig.phase, w = p.rig.walk; this.fov = damp(this.fov, 62 + (p.boosting ? 7 : 0) + (p.dash > 0 ? 12 : 0) + (this.clash ? -9 : 0), 9, raw); c.position.copy(p.eye); c.position.y += -Math.abs(Math.cos(ph)) * .45 * w - p.landed * 4 - (now === 'lost' ? clamp(this.stateT) * 7 : 0); c.rotation.set(p.pitch, p.yaw + Math.PI, p.roll + Math.sin(ph) * .006 * w + (now === 'lost' ? clamp(this.stateT) * .25 : 0)); }
+    this.shakeA *= Math.exp(-6.5 * raw); const k = this.shakeA * this.shakeA, sh = n => (Math.sin(this.time * n) + Math.sin(this.time * n * 1.7 + 2)) * .5; this.camera.position.x += sh(61) * k * .9; this.camera.position.y += sh(73) * k * .9; this.camera.rotation.z += sh(47) * k * .02; if (this.camera.fov !== this.fov) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); } this.camera.updateMatrixWorld();
+    this.world.update(this.time, now === 'fight' ? p.pos : now === 'intro' && this.stateT > 3 && this.stateT < 5.6 ? e.pos : now === 'sever' || now === 'result' ? this.mid || p.pos : p.pos, this.camera.position);
+    this.pArms.enabled = this.pCk.enabled = fp; if (fp) { const s = { t: this.time, guard: p.guard, cutLen: this.cutLen, boost: p.boosting || p.dash > 0, lockb: !!this.clash, yawV: p.yawV, vy: p.vel.y, walk: p.rig.walk, phase: p.rig.phase, sun: this.world.sunDir, camQ: this.camera.quaternion, roll: p.roll, input: I, danger: p.hp < 300, locked: p.locked, warn: e.glintT > 0, boostLow: p.boost < 25, shieldOk: p.shield > 100, open: e.state === 'stagger' }; this.arms.update(dt, s); this.ck.update(raw, s); if ((this.scrT = (this.scrT || 0) - raw) < 0) { this.scrT = .05; this.hud.screens(this, this.ck.scr); } }
+    // decay
+    for (const [n, r] of [['glitch', 3], ['hurt', 3], ['flashA', 7], ['hitMark', 6]]) this[n] = Math.max(0, this[n] - raw * r * (n === 'glitch' ? .6 : 1)); this.impactA = Math.max(0, this.impactA - raw); if (this.hitDir) this.hitDir.t -= raw * 1.4; if (now === 'fight') this.speed = damp(this.speed, p.boosting ? .35 : 0, 6, raw);
+    for (const l of this.lines) l.t += raw; this.lines = this.lines.filter(l => l.t < l.life); if (this.card && (this.card.t += raw) > this.card.life) this.card = null; if (this.tip && (this.tip.t += raw) > this.tip.life) this.tip = null;
+    const u = this.fin.uniforms; u.t.value = this.time; u.flash.value = clamp(this.flashA); u.hurt.value = this.hurt; u.speed.value = this.speed; u.glitch.value = clamp(this.glitch); u.impact.value = this.impactA > 0 ? 1 : 0; u.fade.value = clamp(this.fade); u.bars.value = this.bars; u.cock.value = fp ? 1 : 0;
+    this.snd.intensity = now === 'fight' ? clamp(.5 + (p.pos.distanceTo(e.pos) < 90 ? .2 : 0) + e.rage * .3) : now === 'intro' ? .25 : now === 'sever' ? 0 : .03; this.snd.loops(fp ? (p.boosting || p.dash > 0 ? 1 : p.thrust ? .8 : 0) : 0, fp && this.arms.mode === 'saber' ? 1 + p.charge : 0, p.charge + (this.arms.cut >= 0 ? 1 : 0)); this.snd.music();
+  }
+  fight(dt) {
+    this.fightT = this.stateT; const p = this.player; if (this.clash) { this.doClash(dt); p.update(dt, this.input, false); this.enemy.body(dt, false); this.enemy.rig.root.position.copy(this.enemy.pos); } else { p.update(dt, this.input, true); if (this.state === 'fight') this.enemy.update(dt); }
+    if (this.tips.length && this.stateT > this.tips[0][0] && !this.tip) { this.tip = { text: this.tips.shift()[1], t: 0, life: 5.5 }; }
+    for (const c of this.world.caches) if (c.ready && Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 13) { c.ready = c.beam.visible = false; p.beam = 12; p.vul = 240; p.hp = Math.min(1000, p.hp + 200); p.shield = Math.min(400, p.shield + 200); this.arms.hasShield = 1; p.rig.shield.visible = true; this.snd.supply(); this.say('system', 'RESUPPLIED', 1.5); }
+  }
+  render() { this.r.info.reset(); this.comp.render(); this.hud.draw(this); }
+  Trail = null;
+}
+import { Trail } from './fx.js';
+const game = new Game(); game.Trail = Trail; if (Q.has('test')) window.game = game;
+let last = performance.now(), slowN = 0; const loop = now => { const dt = (now - last) / 1000; last = now; if (!game.manual) { if (dt > .024 && dt < .2) { if (++slowN > 150 && (game.q || 1) > .55) { game.q = (game.q || 1) * .85; slowN = 0; game.resize(); } } else slowN = Math.max(0, slowN - 1); game.tick(dt); game.render(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);

@@ -1,0 +1,14 @@
+{
+  "name": "rustwake",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RUSTWAKE - cockpit-view mech duel in the desert",
+  "scripts": {
+    "start": "node serve.mjs --open",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  }
+}
