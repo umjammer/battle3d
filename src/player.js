@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, wrap, rand } from './util.js';
 import { makeHeron } from './mech.js';
+import { setShield } from './mech.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const EYE = 16.4;
 
@@ -8,8 +9,9 @@ export class Player {
   constructor(game) { this.g = game; this.rig = makeHeron(); game.scene.add(this.rig.root); this.pos = V(); this.vel = V(); this.reset(); }
   reset() {
     Object.assign(this, { yaw: 0, pitch: 0, hp: 1000, boost: 100, regenAt: 0, beam: 12, beamHeat: 0, vul: 240, shield: 400, grounded: true, locked: true, dash: 0, burnout: 0, stun: 0, inv: 0, guardT: -1, guard: false, atk: null, combo: 0, comboT: 0, queued: false, charge: 0, rifleCd: 0, vulCd: 0, tether: 0, taken: 0, yawV: 0, boosting: false, thrust: false, roll: 0, shake: 0, landed: 0, hitstop: 0 });
-    this.pos.set(0, 0, -150); this.pos.y = this.g.world.floor(0, -150); this.vel.set(0, 0, 0); this.g.arms.mode = 'rifle'; this.g.arms.cut = -1; this.g.arms.charge = 0; this.g.arms.hasShield = 1;
+    this.pos.set(0, 0, -150); this.pos.y = this.g.world.floor(0, -150); this.vel.set(0, 0, 0); this.g.arms.mode = 'rifle'; this.g.arms.cut = -1; this.g.arms.charge = 0; this.g.arms.hasShield = 1; this.g.arms.clearBits(); this.fixShield();
   }
+  fixShield() { const st = this.g.arms.shieldTo(this.shield / 400); setShield(this.rig.shield, this.g.arms.stage); return st; }
   get fwd() { return V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   get eye() { return V(this.pos.x, this.pos.y + EYE, this.pos.z); }
   get aim() { const c = Math.cos(this.pitch); return V(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c); }
@@ -33,13 +35,13 @@ export class Player {
     const f = this.fwd, r = V(-f.z, 0, f.x), wish = f.clone().multiplyScalar(i.my).addScaledVector(r, i.mx), free = this.stun <= 0 && !this.tether, busy = !!this.atk;
     if (free && i.hit('boost') && this.spend(15)) { const d = wish.lengthSq() > .04 ? wish.clone().normalize() : f.clone(); this.vel.x = d.x * 104; this.vel.z = d.z * 104; this.dash = .24; this.inv = Math.max(this.inv, .2); g.snd.dash(); g.input.rumble(.5, .4, 130); g.speed = 1; if (this.grounded) g.fx.dust(this.pos, 14, 5, 22, 6); if (this.atk?.phase === 'rec') this.atk = null; }
     this.boosting = free && i.down('boost') && this.dash <= 0 && wish.lengthSq() > .04 && !busy && this.spend(24 * dt);
-    const max = this.guard ? 11 : this.charge > 0 ? 15 : this.boosting ? 64 : 21, acc = this.boosting ? 130 : this.grounded ? 75 : 34;
+    const max = this.guard ? 11 : this.charge > 0 ? 15 : this.boosting ? 64 : 21, acc = this.boosting ? 130 : this.grounded ? 56 : 34;
     if (free && this.dash <= 0 && !(busy && this.atk.phase !== 'rec')) { const t = wish.clone().multiplyScalar(max), dx = t.x - this.vel.x, dz = t.z - this.vel.z, m = Math.hypot(dx, dz) || 1, s = Math.min(m, acc * dt * (this.grounded || this.boosting ? 1 : .8)); this.vel.x += dx / m * s; this.vel.z += dz / m * s; }
     else if (!free) { const k = Math.exp(-(this.grounded ? 3 : .8) * dt); this.vel.x *= k; this.vel.z *= k; }
     if (free && i.hit('jump') && this.grounded && !busy) { this.vel.y = 25; this.grounded = false; g.fx.dust(this.pos, 16, 5, 16, 8); g.snd.dash(); this.spend(6); this.jumpHold = .16; }
     this.jumpHold = Math.max(0, (this.jumpHold || 0) - dt); this.thrust = free && !this.grounded && i.down('jump') && this.jumpHold <= 0 && this.spend(27 * dt); if (this.thrust) this.vel.y = Math.min(24, this.vel.y + 78 * dt);
     this.vel.y -= (this.boosting && !this.grounded && !this.thrust ? 16 : 40) * dt; this.pos.addScaledVector(this.vel, dt);
-    const fl = W.floor(this.pos.x, this.pos.z, this.pos.y); if (this.pos.y <= fl || (this.grounded && this.pos.y - fl < 2.5 && this.vel.y <= 0)) { if (!this.grounded) { const k = clamp(-this.vel.y / 45); this.landed = .3; g.shake(k * .9); g.snd.land(); g.fx.dust(this.pos, 18, 6, 22 * k + 6, 6); g.fx.ring(this.pos.clone().setY(fl + .6), 18 * k + 5, .5, '#f0c890'); W.crushNear(this.pos.x, this.pos.z, 9, p => g.crush(p)); this.vel.x *= .6; this.vel.z *= .6; g.input.rumble(k, .3, 160); } this.pos.y = fl; this.vel.y = 0; this.grounded = true; } else this.grounded = false;
+    const fl = W.floor(this.pos.x, this.pos.z, this.pos.y); if (this.pos.y <= fl || (this.grounded && this.pos.y - fl < 2.5 && this.vel.y <= 0)) { if (!this.grounded) { const k = clamp(-this.vel.y / 45); this.landed = .3; g.shake(k * 1.05); g.kick(-20 * k, -.5 * k); if (k > .45) g.stop = Math.max(g.stop, .045); g.snd.land(); g.fx.mark(this.pos, 4.5); g.fx.dust(this.pos, 18, 6, 22 * k + 6, 6); g.fx.ring(this.pos.clone().setY(fl + .6), 18 * k + 5, .5, '#f0c890'); W.crushNear(this.pos.x, this.pos.z, 9, p => g.crush(p)); this.vel.x *= .6; this.vel.z *= .6; g.input.rumble(k, .3, 160); } this.pos.y = fl; this.vel.y = 0; this.grounded = true; } else this.grounded = false;
     W.collide(this.pos, 4); W.crushNear(this.pos.x, this.pos.z, 3, p => this.pos.y < fl + 5 && g.crush(p));
     if (dist < 14 && Math.abs(to.y) < 15 && g.state === 'fight') { const k = (14 - dist) / (dist || 1); this.pos.x -= to.x * k * .7; this.pos.z -= to.z * k * .7; }
     if (this.regenAt <= 0 && this.burnout <= 0) this.boost = Math.min(100, this.boost + (this.grounded ? 46 : 12) * dt);
@@ -58,13 +60,13 @@ export class Player {
     this.melee(dt, i, free, dist, to); 
     // ---- body follows along (it throws the shadow, and stars in the exterior shots)
     const sp = Math.hypot(this.vel.x, this.vel.z), stride = this.vel.dot(f) >= -2 ? sp : -sp; this.rig.pose(!this.grounded ? 'air' : this.boosting || this.dash > 0 ? 'boost' : this.guard ? 'guard' : 'aim', 9);
-    const sk = this.boosting || this.dash > 0 || !this.grounded || busy; if (this.rig.update(dt, sk ? 0 : stride)) { g.snd.stepS(.55); g.shake(.13); g.fx.dust(this.pos, 5, 3, 7, 3); g.input.rumble(.18, 0, 60); }
+    const sk = this.boosting || this.dash > 0 || !this.grounded || busy; if (this.rig.update(dt, sk ? 0 : stride)) { this.foot = -(this.foot || 1); const q = this.pos.clone().addScaledVector(r, this.foot * 1.8); g.snd.stepS(.8); g.shake(.2); g.kick(-5.2, -.1, this.foot * .1); g.fx.dust(q, 7, 3, 9, 3); g.fx.mark(q, 1.9); g.input.rumble(.32, .05, 80); }
     this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw; this.roll = damp(this.roll, clamp(i.mx * (this.boosting || this.dash > 0 ? -.045 : -.012), -.06, .06), 6, dt);
   }
   leadDir(from, speed, assist = 1) { // converge on the reticle; soft lead when the lock is on
     const e = this.g.enemy, far = this.eye.addScaledVector(this.aim, 400), base = far.sub(from).normalize(), c = e.center(), d = c.clone().sub(this.eye), ang = d.clone().normalize().angleTo(this.aim); if (ang > (this.locked ? .22 : .05)) return base; const t = c.distanceTo(from) / speed; return c.addScaledVector(e.vel, t * assist * .92).sub(from).normalize();
   }
-  fireBeam(dist) { const g = this.g; this.beam--; this.beamHeat = 0; this.rifleCd = .62; const f = this.fwd, r = V(-f.z, 0, f.x), from = this.eye.addScaledVector(r, 3.6).add(V(0, -2.8, 0)).addScaledVector(this.aim, 14), d = this.leadDir(from, 640); g.fx.shoot('beam', from, d, 640, 'player', 62); g.fx.flash(from, .3); g.arms.recoil = 1; g.arms.flash.position.set(3.6, -2.6, -15); g.arms.flash.intensity = 160; g.snd.beam(); g.shake(.28); g.input.rumble(.7, .5, 120); g.enemy.sawShot(dist); }
+  fireBeam(dist) { const g = this.g; this.beam--; this.beamHeat = 0; this.rifleCd = .62; const f = this.fwd, r = V(-f.z, 0, f.x), from = this.eye.addScaledVector(r, 3.6).add(V(0, -2.8, 0)).addScaledVector(this.aim, 14), d = this.leadDir(from, 640); g.fx.shoot('beam', from, d, 640, 'player', 62); g.fx.flash(from, .3); g.arms.recoil = 1; g.kick(1.5, .28, -.06); g.arms.flash.position.set(3.6, -2.6, -15); g.arms.flash.intensity = 160; g.snd.beam(); g.shake(.28); g.input.rumble(.7, .5, 120); g.enemy.sawShot(dist); }
   melee(dt, i, free, dist, to) {
     const g = this.g, e = g.enemy, a = this.atk; if (this.comboT <= 0 && !a) this.combo = 0;
     if (g.clash) return;
@@ -85,12 +87,12 @@ export class Player {
   damage(o) {
     const g = this.g; if (g.state !== 'fight' || (this.inv > 0 && !o.sure)) return 'miss'; const d = o.from.clone().sub(this.pos).setY(0).normalize(), front = d.dot(this.fwd) > .2;
     if (this.guard && front && !o.unblock) {
-      if (o.melee && g.time - this.guardT < .26) { g.snd.parry(); g.fx.sparks(this.eye.addScaledVector(this.aim, 9), 40, 60); g.impact(.09, .5); g.input.rumble(.9, 1, 180); this.boost = Math.min(100, this.boost + 35); g.stat.parry++; return 'parry'; }
-      this.shield -= o.dmg * (o.melee ? .9 : .7); g.snd.clash(); g.shake(.45); g.input.rumble(.6, .3, 130); g.fx.sparks(this.eye.addScaledVector(this.aim, 9).add(V(0, -2, 0)), 14, 40); this.vel.addScaledVector(d, -(o.push || 5) * .5);
-      if (this.shield <= 0) { this.shield = 0; g.arms.hasShield = 0; this.rig.shield.visible = false; g.fx.boom(this.eye.addScaledVector(this.aim, 9).add(V(0, -4, 0)), .4); g.snd.boom(.7); g.say('ops', 'The shield is gone! Stay mobile, Heron!', 3); this.stun = .5; } return 'block';
+      if (o.melee && g.time - this.guardT < .26) { g.snd.parry(); g.fx.sparks(this.eye.addScaledVector(this.aim, 9), 40, 60); g.impact(.09, .5); g.input.rumble(.9, 1, 180); this.boost = Math.min(100, this.boost + 35); g.stat.parry++; g.story.on('parry'); return 'parry'; }
+      this.shield -= o.dmg * (o.melee ? .9 : .7); g.snd.clash(); g.shake(.45); g.arms.jolt = Math.min(1, .25 + o.dmg / 110); g.kick(-o.dmg * .05, .004 * o.dmg); g.input.rumble(.6, .3, 130); const st = this.fixShield(); if (st) { g.snd.boom(.35 + st * .1); g.stop = Math.max(g.stop, .05); g.shake(.8); if (st < 4) g.story.on(st === 1 ? 'shield1' : 'shield3'); } g.fx.sparks(this.eye.addScaledVector(this.aim, 9).add(V(0, -2, 0)), 14, 40); this.vel.addScaledVector(d, -(o.push || 5) * .5);
+      if (this.shield <= 0) { this.shield = 0; g.arms.hasShield = 0; this.rig.shield.visible = false; g.fx.boom(this.eye.addScaledVector(this.aim, 9).add(V(0, -4, 0)), .4); g.snd.boom(.7); g.story.on('shieldGone'); this.stun = .5; } return 'block';
     }
     const m = g.diff.dmg; this.charge = 0; g.hurt = 1; g.glitch = Math.max(g.glitch, clamp(o.dmg / 130)); g.shake(clamp(o.dmg / 110, .1, 1.3)); g.input.rumble(clamp(o.dmg / 120, .2), .6, 80 + o.dmg); g.hitDir = { a: Math.atan2(o.from.x - this.pos.x, o.from.z - this.pos.z), t: 1 };
-    if (o.dmg > 30) { g.snd.hit(1); this.stun = Math.max(this.stun, .32); this.inv = .5; this.atk = null; g.arms.cut = -1; this.vel.addScaledVector(d, -(o.push || 8)); g.fx.sparks(this.eye.addScaledVector(this.aim, 8), 26, 46); if (this.hp > 300 && this.hp - o.dmg * m <= 300) { g.snd.alarm(); g.say('ops', 'Armour is critical! One more like that and you are done!', 3); } } else g.snd.noise(.08, 'bandpass', 2300, 900, .4, 3);
+    if (o.dmg > 30) { g.snd.hit(1); this.stun = Math.max(this.stun, .32); this.inv = .5; this.atk = null; g.arms.cut = -1; this.vel.addScaledVector(d, -(o.push || 8)); g.fx.sparks(this.eye.addScaledVector(this.aim, 8), 26, 46); if (this.hp > 300 && this.hp - o.dmg * m <= 300) { g.snd.alarm(); g.story.on('low'); } else if (this.hp - o.dmg * m > 0) g.story.on('hurt'); g.kick(-9, .5, rand(-.5, .5)); } else g.snd.noise(.08, 'bandpass', 2300, 900, .4, 3);
     this.hurtRaw(o.dmg * m); return 'hit';
   }
 }

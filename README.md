@@ -39,6 +39,7 @@ Press any button on the DualShock 4 (USB or Bluetooth) once so that the browser 
 
 - White flash: can be guarded or parried. Red flash: evade.
 - Caught by the arc lash: slash to cut it. Blades crossed: mash slash.
+- The shield cracks, then loses pieces, as it wears out. Supply crates mend it.
 - Teal beacons mark one-use supply crates (ammunition, shield, repairs).
 
 ## Using your own models
@@ -49,6 +50,6 @@ Put `player.glb` and / or `enemy.glb` in `models/`; see `models/README.md`. Prev
 
 `src/main.js` game flow, cameras, rendering · `models.js` loader for your own models · `frame.js` inner frame and armour shapes · `player.js` `enemy.js` combat · `mech.js` models and poses ·
 `world.js` terrain and sky · `toon.js` cel shading · `fx.js` effects · `cockpit.js` first-person layers ·
-`hud.js` overlay · `audio.js` synthesised sound and score · `input.js` controller mapping
+`damage.js` scars and shards · `story.js` radio dialogue · `hud.js` overlay · `audio.js` synthesised sound and score · `input.js` controller mapping
 
 Difficulty values are in the `DIFF` table at the top of `src/main.js`. Adding `?test` to the URL exposes `window.game`.

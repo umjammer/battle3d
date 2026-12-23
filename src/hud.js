@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { clamp, wrap, easeOut } from './util.js';
 import { LIMIT } from './world.js';
+import { VOICES } from './story.js';
+import { rng } from './util.js';
 import { custom, notes } from './models.js';
 const CY = '#8ff5dc', AM = '#ffc65c', RD = '#ff5a3c', WH = '#fff6e4', INK = 'rgba(20,14,22,.8)', F = '"Avenir Next Condensed","Arial Narrow",sans-serif', M = 'Menlo,monospace';
 const PADL = { rifle: 'R2', vulcan: 'R1', slash: '□', heavy: '△', guard: 'L2', lock: 'L1', jump: '✕', boost: '○', move: 'L STICK', look: 'R STICK', pause: 'OPTIONS' };
@@ -19,9 +21,22 @@ export class Hud {
     if (G.state === 'intro') this.text(`${L.jump}  SKIP`, w - 40 * u, h - 34 * u, 18 * u, WH, 'right');
   }
   subs(G) {
-    const { w, h, u } = this; let y = h * .735; for (const s of G.lines) { const sys = s.who === 'system', a = clamp(Math.min(s.t * 6, (s.life - s.t) * 4)); this.g.globalAlpha = a; if (sys) this.text(s.text, w / 2, h * .3, 30 * u, AM, 'center'); else { const nm = s.who === 'ops' ? 'BASE' : 'PILOT'; this.text(nm, w / 2, y - 25 * u, 14 * u, s.who === 'ops' ? CY : AM, 'center', M); this.text(s.text, w / 2, y, 27 * u, WH, 'center', F, 600); } this.g.globalAlpha = 1; }
+    const { h, u } = this, res = G.state === 'result', w = res ? this.w - 640 * this.u : this.w, big = res ? 22 : 27; let y = h * .735; for (const s of G.lines) { const sys = s.who === 'system', a = clamp(Math.min(s.t * 6, (s.life - s.t) * 4)); this.g.globalAlpha = a; if (sys) this.text(s.text, w / 2, h * .3, 30 * u, AM, 'center'); else { const rv = s.who === 'rival'; if (rv) this.comm(G, s, a); this.text(VOICES[s.who], w / 2, y - 25 * u, 14 * u, s.who === 'ops' ? CY : rv ? RD : AM, 'center', M); this.text(s.text, w / 2, y, big * u, WH, 'center', F, 600); } this.g.globalAlpha = 1; }
+  }
+  /** Radio window: a stitched desert hood and welding visor, lit by the furnace. */
+  comm(G, s, a) {
+    const { g, u } = this, W = 168 * u, H = 150 * u, x = 46 * u, y = 120 * u, t = G.time; g.save(); g.globalAlpha = a; g.translate(x, y); g.fillStyle = '#2a1217'; g.fillRect(0, 0, W, H); g.beginPath(); g.rect(0, 0, W, H); g.clip(); const gr = g.createRadialGradient(W / 2, H * 1.1, 10 * u, W / 2, H, 130 * u); gr.addColorStop(0, '#ff8a3a'); gr.addColorStop(1, 'rgba(142,47,53,.25)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const P = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([X, Y]) => g.lineTo(W / 2 + X * u, (Y + Math.sin(t * 2) * 1.5) * u)); g.fill(); }; P('#1c1013', [-78, 152], [-60, 112], [-34, 96], [34, 96], [60, 112], [78, 152]); P('#b9a48c', [-44, 104], [-50, 52], [-30, 20], [2, 12], [32, 22], [50, 54], [44, 104]); P('#8e7a66', [-44, 104], [-50, 52], [-38, 32], [-34, 100]); P('#3a3336', [-32, 100], [-34, 50], [-18, 36], [18, 36], [34, 50], [32, 100], [0, 112]); P('#ffd9a0', [-25, 66], [-25, 56], [25, 56], [25, 66]); P('#5fa08a', [-14, 100], [-14, 82], [14, 82], [14, 100]);
+    g.strokeStyle = CY; g.lineWidth = 2 * u; g.beginPath(); for (let i = 0; i <= 40; i++) { const k = s.t < s.life - .5 ? 1 : .1; g.lineTo(i / 40 * W, (134 + Math.sin(i * 1.7 + t * 31) * Math.sin(i * .5 + t * 9) * 9 * k) * u); } g.stroke(); g.fillStyle = 'rgba(20,14,22,.35)'; for (let i = 0; i < H; i += 5 * u) g.fillRect(0, i, W, 1.5 * u); if (Math.random() < .12) { g.fillStyle = 'rgba(255,246,228,.35)'; g.fillRect(0, Math.random() * H, W, 7 * u); } g.restore(); g.globalAlpha = a; g.strokeStyle = RD; g.lineWidth = 3 * u; g.strokeRect(x, y, W, H);
+  }
+  /** Cracked canopy glass and shorting wires; grows as armour is lost, clears with repairs. */
+  wounds(G) {
+    const { g, w, h, u } = this, n = Math.ceil(clamp((760 - G.player.hp) / 760) * 6), at = [[.93, .2], [.06, .3], [.8, .7], [.2, .06], [.97, .55], [.1, .66]]; g.lineJoin = 'miter';
+    for (let i = 0; i < n; i++) { const r = rng(i * 31 + 7), [X, Y] = at[i], cx = X * w, cy = Y * h; for (const [lw, c, o] of [[3.2, 'rgba(20,14,22,.55)', 1.5], [1.3, 'rgba(255,250,238,.85)', 0]]) { const q = rng(i * 31 + 7); g.lineWidth = lw * u; g.strokeStyle = c; g.beginPath(); for (let k = 0; k < 9; k++) { let a = k / 9 * 6.283 + q() * .5, x = cx, y = cy; const m = 2 + Math.floor(q() * 3); g.moveTo(x + o * u, y + o * u); for (let j = 0; j < m; j++) { a += (q() - .5) * .8; const l = (22 + q() * 52) * u; x += Math.cos(a) * l; y += Math.sin(a) * l; g.lineTo(x + o * u, y + o * u); } } g.stroke(); } }
+    if (G.player.hp < 380) { this.sp ||= []; if (Math.random() < .06) { const X = w * (Math.random() < .5 ? .12 : .88), Y = h * .8; for (let i = 0; i < 14; i++) this.sp.push([X, Y, (Math.random() - .5) * 13, -4 - Math.random() * 9, 1]); G.snd.zap(); } g.lineWidth = 2.4 * u; this.sp = this.sp.filter(p => { g.strokeStyle = `rgba(255,${200 * p[4] + 50 | 0},120,${p[4]})`; g.beginPath(); g.moveTo(p[0], p[1]); p[0] += p[2] * u; p[1] += p[3] * u; p[3] += .6; g.lineTo(p[0], p[1]); g.stroke(); return (p[4] -= .035) > 0; }); }
   }
   fight(G, L) {
+    this.wounds(G);
     const { g, w, h, u } = this, p = G.player, e = G.enemy, cx = w / 2, cy = h / 2, t = G.time;
     // reticle
     g.lineCap = 'butt'; const ret = (r, lw, c) => { g.strokeStyle = c; g.lineWidth = lw; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(cx, cy, r, i * 1.571 + .35, i * 1.571 + 1.22); g.stroke(); } }; const rr = (26 + G.arms.recoil * 14) * u; ret(rr, 5 * u, INK); ret(rr, 2.2 * u, G.arms.mode === 'saber' ? AM : CY); g.fillStyle = WH; g.fillRect(cx - 1.5 * u, cy - 1.5 * u, 3 * u, 3 * u);
@@ -75,7 +90,7 @@ export class Hud {
     }
     const row = (g, n, v, k, y, c, W) => { g.fillStyle = WH; g.textAlign = 'left'; g.font = `600 34px ${F}`; g.fillText(n, 20, y); g.textAlign = 'right'; g.font = `700 44px ${M}`; g.fillStyle = c; g.fillText(v, W - 20, y); g.fillStyle = '#1c3438'; g.fillRect(20, y + 28, W - 40, 16); g.fillStyle = c; g.fillRect(20, y + 28, (W - 40) * clamp(k), 16); };
     { const g = base(a, NAME.player); row(g, 'ARMOUR', Math.ceil(p.hp / 10), p.hp / 1000, 74, p.hp < 300 ? RD : CY, a.W); row(g, 'SHIELD', Math.ceil(p.shield / 4), p.shield / 400, 160, p.shield < 100 ? RD : CY, a.W); }
-    { const g = base(b, 'WEAPONS'); row(g, 'RIFLE', p.beam, p.beam / 12, 74, p.beam < 3 ? RD : AM, b.W); row(g, 'VULCAN', Math.floor(p.vul), p.vul / 240, 160, p.vul < 40 ? RD : AM, b.W); } for (const s of S) s.t.needsUpdate = true;
+    { const g = base(b, 'WEAPONS'); row(g, 'RIFLE', p.beam, p.beam / 12, 74, p.beam < 3 ? RD : AM, b.W); row(g, 'VULCAN', Math.floor(p.vul), p.vul / 240, 160, p.vul < 40 ? RD : AM, b.W); } const bad = clamp((520 - p.hp) / 520); for (const { g, W, H } of S) if (Math.random() < bad * .5) { if (Math.random() < .25) { g.fillStyle = '#0a1012'; g.fillRect(0, 0, W, H); } for (let i = 0; i < 9; i++) { g.fillStyle = Math.random() < .5 ? '#8ff5dc' : '#1c3438'; g.globalAlpha = .6; g.fillRect(Math.random() * W - 60, Math.random() * H, W * Math.random(), 3 + Math.random() * 13); } g.globalAlpha = 1; } for (const s of S) s.t.needsUpdate = true;
   }
 }
 export const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;

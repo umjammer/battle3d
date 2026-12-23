@@ -75,13 +75,21 @@ export function rifle() {
   P.light(new THREE.CircleGeometry(.3, 12), glow('#7ff5e0', 1.4), [.2, 1.65, 1.52]).light(new THREE.BoxGeometry(.05, .14, 1.4), glow('#7ff5e0', 1.3), [.6, .95, .6]).light(new THREE.BoxGeometry(.05, .14, 1.4), glow('#7ff5e0', 1.3), [-.6, .95, .6]);
   return P.build();
 }
-export function shield() { // asymmetric kite made of three overlapping slabs
-  const P = new Parts(), T = '#2f7076', B = '#ece0c6', Y = '#e0a02e';
-  P.add(hull([[-2.1, 3.6, 0], [1.3, 4.6, 0], [2.3, 2.6, 0], [2.1, -1, 0], [-2.2, -.4, 0], [-1.6, 3.2, .7], [1, 4, .7], [1.7, 2.3, .8], [1.6, -.7, .8], [-1.7, -.2, .8]]), T);
-  P.add(hull([[-2, .2, -.1], [1.9, -.6, -.1], [1.2, -5.6, -.1], [-.2, -6.8, -.1], [-1.7, -4, -.1], [-1.5, 0, .55], [1.4, -.6, .55], [.8, -5.2, .45], [-1.2, -3.8, .5]]), B);
-  P.add(hull([[-.5, 2.7, .6], [.7, 3.1, .6], [.9, -2.8, .5], [-.4, -2.4, .5], [-.2, 2.4, 1.15], [.5, 2.7, 1.15], [.6, -2.4, 1.05], [-.1, -2.1, 1.05]]), Y).add(plate(1.4, 3, .6), '#39444c', [0, 0, -.4]);
-  return P.build();
+export function shield() { // asymmetric kite of separate slabs, so that it can come apart
+  const T = '#2f7076', B = '#ece0c6', Y = '#e0a02e', G = new THREE.Group(), chunks = [];
+  const slab = (o, z0, z1) => { const cx = o.reduce((s, p) => s + p[0], 0) / o.length, cy = o.reduce((s, p) => s + p[1], 0) / o.length; return hull(o.flatMap(([x, y]) => [[x, y, z0], [cx + (x - cx) * .82, cy + (y - cy) * .86, z1]])); };
+  const chunk = (P, lostAt) => { const c = P.build(); c.userData.lostAt = lostAt; chunks.push(c); G.add(c); };
+  chunk(new Parts().add(slab([[-2.15, 1.4], [1.3, 4.6], [2.3, 2.6], [2.1, -1], [-2.2, -.4]], 0, .75), T).add(hull([[-.5, 2.2, .6], [.7, 3, .6], [.9, -1.4, .5], [-.4, -1.2, .5], [-.2, 1.9, 1.15], [.5, 2.6, 1.15], [.6, -1.1, 1.05], [-.1, -.9, 1.05]]), Y).add(plate(1.4, 3, .6), '#39444c', [0, 0, -.4]), 4);
+  chunk(new Parts().add(slab([[-2, .2], [1.9, -.6], [1.52, -3.2], [-1.85, -2.2]], -.1, .5), B).add(plate(.9, 1.5, .5, { b: .12 }), Y, [.1, -1.9, .55]), 4);
+  chunk(new Parts().add(slab([[-1.87, -2.25], [1.5, -3.25], [1.2, -5.6], [-.2, -6.8], [-1.7, -4]], -.1, .48), B), 2);
+  chunk(new Parts().add(slab([[-2.1, 3.6], [1.25, 4.62], [-2.15, 1.45]], 0, .7), T), 3);
+  const crack = new Parts(), run = (pts, z) => { for (let i = 0; i < pts.length - 1; i++) { const [x, y] = pts[i], [u, v] = pts[i + 1], l = Math.hypot(u - x, v - y); crack.add(plate(.09 + .06 * (i % 2), l * 1.08, .05, { b: .01 }), '#120c10', [(x + u) / 2, (y + v) / 2, z], [0, 0, Math.atan2(v - y, u - x) - Math.PI / 2]); } };
+  for (const z of [.8, -.13]) { run([[1.9, 2.4], [1.1, 1.7], [1.3, .9], [.4, .3], [.6, -.5]], z); run([[1.1, 1.7], [-.2, 1.9], [-.9, 1.2]], z); run([[.4, .3], [-.8, -.1], [-1.5, .3]], z); } for (const z of [.55, -.16]) { run([[.6, -.8], [.1, -1.6], [.7, -2.6]], z); run([[.1, -1.6], [-1.2, -1.9]], z); }
+  const cr = crack.build(undefined, null); cr.visible = false; G.add(cr); G.userData = { chunks, cracks: cr }; return G;
 }
+/** 0 whole, 1 cracked, 2 tip gone, 3 corner gone, 4 destroyed */
+export const shieldStage = k => k <= 0 ? 4 : k < .2 ? 3 : k < .45 ? 2 : k < .72 ? 1 : 0;
+export function setShield(g, stage) { const u = g.userData; if (!u.chunks) return; u.cracks.visible = stage > 0 && stage < 4; for (const c of u.chunks) c.visible = stage < c.userData.lostAt; }
 
 // ---------------------------------------------------------------- HERON (player)
 const H = { T: '#2f7076', B: '#ece0c6', Y: '#e0a02e', D: '#39444c', K: '#262d34', M: '#7d8c90', F: '#56616a' };

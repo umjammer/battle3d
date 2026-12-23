@@ -29,6 +29,9 @@ export class Sound {
   glint(red) { red ? (this.tone('square', 880, 880, .09, .14), this.tone('square', 880, 880, .11, .14, .13)) : this.tone('triangle', 2100, 2600, .24, .22); }
   lash() { this.noise(.22, 'bandpass', 900, 5800, .7, 2); this.noise(.07, 'highpass', 6000, 3000, .8, 1, .18); }
   zap() { this.tone('sawtooth', 100 + Math.random() * 90, 60, .09, .22, 0, 0, 2600); this.noise(.07, 'highpass', 3000, 5000, .25); }
+  /** Garbled radio murmur under a subtitle. */
+  radio(who, len) { if (!this.ctx) return; const b = { ops: 420, pilot: 250, rival: 330 }[who]; if (!b) return; this.noise(.05, 'bandpass', 2600, 1800, .12, 3); for (let i = 0; i < Math.min(26, len / 2.6); i++) if (Math.random() < .84) { const f = b * (.8 + Math.random() * .5); this.tone('sawtooth', f, f * (.85 + Math.random() * .3), .07, .045, .06 + i * .092, 0, 900 + Math.random() * 1300); } }
+  heart() { this.tone('sine', 62, 34, .16, .6); this.tone('sine', 54, 30, .18, .42, .2); }
   alarm() { this.tone('square', 740, 740, .11, .09); this.tone('square', 587, 587, .13, .09, .14); }
   blip(f = 900) { this.tone('triangle', f, f * 1.1, .07, .13); }
   sever() { this.tone('sawtooth', 3200, 45, 1.4, .3, 0, 0, 5200); this.noise(1.6, 'bandpass', 6500, 150, .9, 1); this.tone('sine', 72, 15, 1.9, 1, .04); }

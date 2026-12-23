@@ -1,7 +1,7 @@
 // First-person layers: the Heron's arms (vm scene) and the cockpit interior (its own scene).
 import * as THREE from 'three';
 import { Parts, plate, cyl, hull, glow, toonMat, outlineMat } from './toon.js';
-import { viewForearm, viewHand, rifle, shield, beamBlade, BLADE_LEN } from './mech.js';
+import { viewForearm, viewHand, rifle, shield, setShield, shieldStage, beamBlade, BLADE_LEN } from './mech.js';
 import { Trail } from './fx.js';
 import { clamp, damp, lerp, easeOut } from './util.js';
 const v3 = a => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
@@ -14,7 +14,7 @@ const CUTS = [
   [[0, [5.6, -1.8, -6.4], [.9, .35, .4]], [.3, [4.6, -1.4, -8.6], [.85, .3, -.4]], [.5, [0, -1.1, -10.4], [0, .16, -1]], [.7, [-5.2, -.6, -8], [-.95, .3, -.3]], [1, [-6, -.4, -7], [-1, .4, .1]]],
 ];
 export class Arms {
-  mode = 'rifle'; k = 1; recoil = 0; guard = 0; charge = 0; cut = -1; ct = 0; hasShield = 1; sway = new THREE.Vector2(); bob = 0;
+  mode = 'rifle'; bits = []; stage = 0; jolt = 0; k = 1; recoil = 0; guard = 0; charge = 0; cut = -1; ct = 0; hasShield = 1; sway = new THREE.Vector2(); bob = 0;
   constructor() {
     this.scene = new THREE.Scene(); const sun = new THREE.DirectionalLight('#ffe9c4', 3); this.sun = sun; this.scene.add(sun, sun.target, new THREE.HemisphereLight('#9db6ea', '#a86c58', 1.6));
     this.root = new THREE.Group(); this.scene.add(this.root);
@@ -23,6 +23,12 @@ export class Arms {
     this.trail = new Trail(this.root, '#ff9a3c'); this.p = v3([4.2, -3.6, -8]); this.d = v3([0, 0, -1]); this.sp = v3([-5.5, -5, -8]); this.sq = new THREE.Euler();
     this.flash = new THREE.PointLight('#ffb060', 0, 60, 1.2); this.scene.add(this.flash); this.bl = new THREE.PointLight('#ffa040', 0, 30, 1.2); this.scene.add(this.bl);
   }
+  /** Update the shield to its remaining strength; pieces that just broke tumble away. */
+  shieldTo(k) {
+    const st = shieldStage(k), was = this.stage || 0; this.stage = st; if (st > was) for (const c of this.sh.userData.chunks) if (was < c.userData.lostAt && st >= c.userData.lostAt) { const d = c.clone(); this.sh.updateWorldMatrix(true, false); this.root.add(d); d.applyMatrix4(this.root.matrixWorld.clone().invert().multiply(this.sh.matrixWorld)); this.bits.push({ d, v: new THREE.Vector3(Math.random() * 16 - 10, 7 + Math.random() * 8, -6 - Math.random() * 10), s: new THREE.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4), t: 0 }); }
+    setShield(this.sh, st); return st > was ? st : 0;
+  }
+  clearBits() { for (const b of this.bits) this.root.remove(b.d); this.bits = []; }
   swing(i) { this.mode = 'saber'; this.cut = i; this.ct = 0; this.trail.s = []; }
   place(f, elbow, hand) { f.position.copy(elbow); const d = hand.clone().sub(elbow); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); f.position.copy(hand).addScaledVector(d, -3.4); }
   update(dt, s) {
@@ -35,12 +41,13 @@ export class Arms {
     this.r.position.copy(this.p); if (this.mode === 'rifle') { this.r.up.copy(UP); this.r.lookAt(this.p.clone().add(this.d).applyMatrix4(this.root.matrixWorld)); } else this.r.quaternion.setFromUnitVectors(FWD, this.d);
     this.rifle.visible = this.mode === 'rifle'; this.blade.visible = this.mode === 'saber'; this.blade.scale.z = damp(this.blade.scale.z, this.mode === 'saber' ? 1 : .05, 16, dt); this.hand.rotation.y = 0;
     this.place(this.fr, v3([5.6, -6.4, -3.4]), this.p.clone());
-    const g = this.guard, b = Math.max(0, this.cut >= 0 ? 1 : 0); const st = v3([lerp(-6.9, -1.9, g) - b * 1.2, lerp(-5.9, -1.9, g) + breathe - (s.boost ? .3 : 0) + (1 - this.hasShield) * -8, lerp(-9.2, -8.4, g)]); this.sp.lerp(st, 1 - Math.exp(-20 * dt)); this.sh.position.copy(this.sp); this.sh.rotation.set(lerp(-.25, -.05, g), Math.PI + lerp(.75, .12, g), lerp(.25, .1, g)); this.sh.visible = this.hasShield > .5; this.sh.scale.setScalar(.82);
+    this.bits = this.bits.filter(b => { b.t += dt; b.v.y -= 30 * dt; b.d.position.addScaledVector(b.v, dt); b.d.rotation.x += b.s.x * dt; b.d.rotation.y += b.s.y * dt; b.d.rotation.z += b.s.z * dt; if (b.t > 1.6) this.root.remove(b.d); return b.t <= 1.6; }); this.jolt = damp(this.jolt, 0, 9, dt);
+    const g = this.guard, b = Math.max(0, this.cut >= 0 ? 1 : 0); const st = v3([lerp(-6.9, -1.9, g) - b * 1.2, lerp(-5.9, -1.9, g) + breathe - (s.boost ? .3 : 0) + (1 - this.hasShield) * -8, lerp(-9.2, -8.4, g)]); this.sp.lerp(st, 1 - Math.exp(-20 * dt)); this.sh.position.copy(this.sp); this.sh.position.z += this.jolt * 1.7; this.sh.position.y -= this.jolt * .5; this.sh.rotation.set(lerp(-.25, -.05, g), Math.PI + lerp(.75, .12, g), lerp(.25, .1, g)); this.sh.visible = this.hasShield > .5; this.sh.scale.setScalar(.82);
     this.place(this.fl, v3([-6, -7, -3]), this.sh.visible ? this.sp.clone().add(v3([0, -.4, 1.2])) : v3([-4.8, -4.4 + g * 2, -7.5]));
     if (this.cut >= 0 && this.ct > .3 && this.ct < .8) this.trail.push(this.p.clone().addScaledVector(this.d, 2), this.p.clone().addScaledVector(this.d, BLADE_LEN + 1.2)); this.trail.update(dt, .2);
     this.bl.position.copy(this.p).addScaledVector(this.d, 4); this.bl.intensity = this.mode === 'saber' ? 60 + this.charge * 160 + Math.random() * 14 : 0;
     this.sway.x = damp(this.sway.x, clamp(s.yawV * .5, -.9, .9), 7, dt); this.sway.y = damp(this.sway.y, clamp(-s.vy * .012, -.6, .6), 7, dt); this.bob = damp(this.bob, s.walk, 6, dt);
-    this.root.position.set(this.sway.x + Math.sin(s.phase) * .14 * this.bob, this.sway.y - Math.abs(Math.cos(s.phase)) * .2 * this.bob, 0);
+    this.root.position.set(this.sway.x + Math.sin(s.phase) * .14 * this.bob, this.sway.y - Math.abs(Math.cos(s.phase)) * .2 * this.bob + s.spring * .35, 0);
     const L = s.sun.clone().applyQuaternion(s.camQ.clone().invert()); this.sun.position.copy(L.multiplyScalar(50));
   }
 }
@@ -63,7 +70,7 @@ export class Cockpit {
   }
   screen(w, h, W, H, p, r) { const c = document.createElement('canvas'); c.width = W; c.height = H; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(...p); m.rotation.set(...r); m.position.z += .02; this.root.add(m); return { g: c.getContext('2d'), t, W, H }; }
   update(dt, s) {
-    const R = this.root; R.position.x = damp(R.position.x, clamp(-s.yawV * .012, -.03, .03), 8, dt); R.position.y = damp(R.position.y, .1 + clamp(-s.vy * .0009, -.035, .035) - Math.abs(Math.cos(s.phase)) * .008 * s.walk, 12, dt); R.position.z = damp(R.position.z, s.boost ? .05 : 0, 6, dt); R.rotation.z = damp(R.rotation.z, clamp(s.roll * .5, -.05, .05), 8, dt);
+    const R = this.root; R.position.x = damp(R.position.x, clamp(-s.yawV * .012, -.03, .03), 8, dt); R.position.y = damp(R.position.y, .1 + clamp(-s.vy * .0009, -.035, .035) - Math.abs(Math.cos(s.phase)) * .008 * s.walk + s.spring * .03 + (Math.random() - .5) * s.rattle * .02, 20, dt); R.position.z = damp(R.position.z, s.boost ? .05 : 0, 6, dt); R.rotation.z = damp(R.rotation.z, clamp(s.roll * .5, -.05, .05), 8, dt);
     const [a, b] = this.sticks, i = s.input; a.rotation.set(damp(a.rotation.x, -i.my * .3, 14, dt), 0, damp(a.rotation.z, -i.mx * .3, 14, dt)); b.rotation.set(damp(b.rotation.x, i.ly * .3 + (i.down('slash') ? -.25 : 0), 14, dt), 0, damp(b.rotation.z, -i.lx * .3, 14, dt));
     const al = s.danger ? .5 + .5 * Math.sin(s.t * 9) : 0; this.red.intensity = al * 3.5; const col = [s.locked ? '#5ff0d0' : '#22383a', s.warn ? '#ff4a30' : '#3a2422', s.boostLow ? '#ffb347' : '#3a3020', s.shieldOk ? '#5ff0d0' : '#ff4a30', s.open ? '#ffe08a' : '#3a3020']; this.lamps.forEach((m, k) => m.material.color.set(col[k]).multiplyScalar(1.3));
   }
