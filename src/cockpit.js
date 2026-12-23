@@ -1,7 +1,7 @@
 // First-person layers: the Heron's arms (vm scene) and the cockpit interior (its own scene).
 import * as THREE from 'three';
 import { Parts, plate, cyl, hull, glow, toonMat, outlineMat } from './toon.js';
-import { heronForearm, heronHand, rifle, shield, beamBlade, BLADE_LEN } from './mech.js';
+import { viewForearm, viewHand, rifle, shield, beamBlade, BLADE_LEN } from './mech.js';
 import { Trail } from './fx.js';
 import { clamp, damp, lerp, easeOut } from './util.js';
 const v3 = a => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
@@ -18,8 +18,8 @@ export class Arms {
   constructor() {
     this.scene = new THREE.Scene(); const sun = new THREE.DirectionalLight('#ffe9c4', 3); this.sun = sun; this.scene.add(sun, sun.target, new THREE.HemisphereLight('#9db6ea', '#a86c58', 1.6));
     this.root = new THREE.Group(); this.scene.add(this.root);
-    this.r = new THREE.Group(); this.r.add(this.hand = heronHand()); this.root.add(this.r); this.hand.rotation.y = Math.PI;
-    this.rifle = rifle(); this.r.add(this.rifle); this.blade = beamBlade(); this.r.add(this.blade); this.fr = heronForearm(); this.fl = heronForearm(); this.sh = shield(); this.root.add(this.fr, this.fl, this.sh); this.root.traverse(o => { o.frustumCulled = false; });
+    this.r = new THREE.Group(); this.r.add(this.hand = viewHand()); this.root.add(this.r); this.hand.rotation.y = Math.PI;
+    this.rifle = rifle(); this.r.add(this.rifle); this.blade = beamBlade(); this.r.add(this.blade); this.fr = viewForearm('R'); this.fl = viewForearm('L'); this.sh = shield(); this.root.add(this.fr, this.fl, this.sh); this.root.traverse(o => { o.frustumCulled = false; });
     this.trail = new Trail(this.root, '#ff9a3c'); this.p = v3([4.2, -3.6, -8]); this.d = v3([0, 0, -1]); this.sp = v3([-5.5, -5, -8]); this.sq = new THREE.Euler();
     this.flash = new THREE.PointLight('#ffb060', 0, 60, 1.2); this.scene.add(this.flash); this.bl = new THREE.PointLight('#ffa040', 0, 30, 1.2); this.scene.add(this.bl);
   }

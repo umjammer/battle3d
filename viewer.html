@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Model viewer</title><link rel="icon" href="data:,">
+<style>body{margin:0;background:#cfa77d;font:14px/1.5 system-ui;color:#1d1520}canvas{position:fixed;inset:0}#p{position:fixed;top:0;left:0;bottom:0;width:330px;overflow:auto;background:#fff6e4ee;padding:14px;box-sizing:border-box}button{margin:2px;padding:4px 9px;font:inherit}h1{font-size:17px;margin:0 0 6px}h2{font-size:14px;margin:14px 0 4px}.bad{color:#a11}td{padding:0 10px 0 0;vertical-align:top;word-break:break-all}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body><div id="p"></div><script type="module">
+import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { custom, notes } from './src/models.js'; import { makeHeron, makeThresher, POSES } from './src/mech.js';
+const who = new URLSearchParams(location.search).get('who') === 'enemy' ? 'enemy' : 'player', rig = who === 'enemy' ? makeThresher() : makeHeron(), c = custom[who], $ = document.getElementById('p');
+const add = (t, s, k) => { const e = document.createElement(t); e.textContent = s; if (k) e.className = k; $.append(e); return e; };
+add('h1', c ? `models/${who}.glb` : `${who}: built-in machine`); const l = add('a', who === 'enemy' ? 'Show player' : 'Show enemy'); l.href = `?who=${who === 'enemy' ? 'player' : 'enemy'}`;
+for (const n of notes.filter(n => n.who === who)) { if (!n.ok) add('p', n.text, 'bad'); for (const w of n.warn) add('p', w, 'bad'); }
+add('h2', 'Pose'); for (const n in POSES) add('button', n).onclick = () => { rig.pose(n, 8); walk = 0; }; let walk = 0; add('button', 'walk').onclick = () => { rig.pose('idle'); walk = 14; };
+if (who === 'player') add('button', 'rifle / saber').onclick = () => { rig.rifle.visible = !rig.rifle.visible; rig.blade.visible = !rig.rifle.visible; };
+if (c) { add('p', `${c.tris} triangles`); add('h2', 'Part names and joints'); const t = add('table', ''); const m = new Map(c.map); for (const n of c.names) { const r = t.insertRow(); r.insertCell().textContent = n; r.insertCell().textContent = m.get(n) || '(follows its parent)'; } }
+const r = new THREE.WebGLRenderer({ antialias: true }); document.body.prepend(r.domElement); r.shadowMap.enabled = true; const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, .5, 500); s.background = new THREE.Color('#e9c9a4'); cam.position.set(-22, 15, 38);
+const sun = new THREE.DirectionalLight('#ffe9c4', 3.1); sun.position.set(-20, 40, 30); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); sun.shadow.normalBias = .1; const f = new THREE.Mesh(new THREE.CircleGeometry(40, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#dba06a' })); f.receiveShadow = true; s.add(sun, new THREE.HemisphereLight('#9db6ea', '#a86c58', 1.6), f, rig.root);
+if (rig.blade) rig.blade.visible = false; const o = new OrbitControls(cam, r.domElement); o.target.set(0, 9, 0); const fit = () => { r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.setViewOffset(innerWidth, innerHeight, -165, 0, innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); let t0 = performance.now(); r.setAnimationLoop(t => { rig.update(Math.min(.05, Math.max(0, (t - t0) / 1000)), walk); t0 = t; o.update(); r.render(s, cam); });
+window.viewer = { rig, notes };
+</script></body></html>

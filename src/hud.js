@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { clamp, wrap, easeOut } from './util.js';
 import { LIMIT } from './world.js';
+import { custom, notes } from './models.js';
 const CY = '#8ff5dc', AM = '#ffc65c', RD = '#ff5a3c', WH = '#fff6e4', INK = 'rgba(20,14,22,.8)', F = '"Avenir Next Condensed","Arial Narrow",sans-serif', M = 'Menlo,monospace';
 const PADL = { rifle: 'R2', vulcan: 'R1', slash: '□', heavy: '△', guard: 'L2', lock: 'L1', jump: '✕', boost: '○', move: 'L STICK', look: 'R STICK', pause: 'OPTIONS' };
 const KEYL = { rifle: 'LMB', vulcan: 'Q', slash: 'E / RMB', heavy: 'R', guard: 'C', lock: 'TAB', jump: 'SPACE', boost: 'SHIFT', move: 'WASD', look: 'MOUSE', pause: 'ESC' };
+const NAME = { player: (custom.player?.cfg.name || 'HERON').toUpperCase(), enemy: (custom.enemy?.cfg.name || 'THRESHER').toUpperCase() };
 export class Hud {
   constructor(c) { this.c = c; this.g = c.getContext('2d'); }
   resize(w, h, r) { this.c.width = w * r; this.c.height = h * r; this.w = w; this.h = h; this.r = r; this.u = Math.min(w / 1600, h / 900); }
@@ -36,7 +38,7 @@ export class Hud {
       if (e.glintT > 0) { const q = e.rig.world('head', [0, 2, 1]).project(G.camera), X = (q.x * .5 + .5) * w, Y = (-q.y * .5 + .5) * h, k2 = e.glintT / .4, z = 150 * u * Math.sin(k2 * 3.1); g.fillStyle = e.glintRed ? RD : WH; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + (1 - k2), r = i % 2 ? z * .07 : (i % 4 ? z * .4 : z); g.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } g.fill(); }
     } else { const a = wrap(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw), s = a > 0 ? -1 : 1, X = cx + s * 330 * u; g.fillStyle = RD; g.beginPath(); g.moveTo(X + s * 26 * u, cy); g.lineTo(X, cy - 17 * u); g.lineTo(X, cy + 17 * u); g.fill(); }
     // opponent status
-    const bw = 520 * u, bx = cx - bw / 2, by = 60 * u; this.text('THRESHER', bx, by - 17 * u, 21 * u, WH); this.text(e.exposed ? `${e.exposed === 'R' ? 'BLADE' : 'LASH'} ARM EXPOSED` : 'SHOULDER ARMOUR INTACT', bx + bw, by - 17 * u, 16 * u, e.exposed ? AM : CY, 'right'); this.bar(bx, by, bw, 9 * u, e.hp / 2200, RD); const bk = open ? 1 - e.t / e.dur : e.bal / 100; this.bar(bx, by + 16 * u, bw, 13 * u, bk, open ? (Math.sin(t * 25) > 0 ? WH : AM) : AM); this.text(open ? 'OPEN' : 'BALANCE', bx - 10 * u, by + 22 * u, 14 * u, AM, 'right');
+    const bw = 520 * u, bx = cx - bw / 2, by = 60 * u; this.text(NAME.enemy, bx, by - 17 * u, 21 * u, WH); this.text(e.exposed ? `${e.exposed === 'R' ? 'BLADE' : 'LASH'} ARM EXPOSED` : 'SHOULDER ARMOUR INTACT', bx + bw, by - 17 * u, 16 * u, e.exposed ? AM : CY, 'right'); this.bar(bx, by, bw, 9 * u, e.hp / 2200, RD); const bk = open ? 1 - e.t / e.dur : e.bal / 100; this.bar(bx, by + 16 * u, bw, 13 * u, bk, open ? (Math.sin(t * 25) > 0 ? WH : AM) : AM); this.text(open ? 'OPEN' : 'BALANCE', bx - 10 * u, by + 22 * u, 14 * u, AM, 'right');
     if (open) { const k = 1 + Math.sin(t * 14) * .05; this.text(e.exposed ? 'SEVER THE ARM' : 'BREAK THE SHOULDER', cx, h * .22, 46 * u * k, AM, 'center', F, 800); this.text(`${L.slash}  or  hold ${L.heavy}`, cx, h * .22 + 42 * u, 24 * u, WH, 'center'); }
     if (p.tether > 0) this.text(`${L.slash}  CUT THE LASH`, cx, h * .4 - 60 * u, 38 * u, Math.sin(t * 20) > 0 ? WH : AM, 'center');
     if (G.clash) { const k = G.clash, W = 420 * u; this.text(`MASH  ${L.slash}`, cx, h * .3, 50 * u * (1 + .08 * Math.sin(t * 30)), WH, 'center', F, 800); this.bar(cx - W / 2, h * .3 + 40 * u, W, 18 * u, k.k, AM, 'rgba(160,30,20,.85)'); }
@@ -52,7 +54,7 @@ export class Hud {
     ['CADET', 'PILOT', 'ACE'].forEach((d, i) => { const s = i === G.di; if (s) { g.fillStyle = AM; g.fillRect(x + i * 138 * u, h * .56, 124 * u, 46 * u); } this.text(d, x + (i * 138 + 62) * u, h * .56 + 24 * u, 26 * u, s ? '#1d1520' : WH, 'center', F, 700, 0); });
     this.text(['Slower tells, long openings, on-screen defence prompts.', 'The intended duel.', 'Fast tells, short openings, no prompts.'][G.di], x, h * .56 + 76 * u, 20 * u, WH, 'left', F, 500, 0);
     const L = this.lab; if (Math.sin(G.time * 4) > -.5) this.text(`${G.input.device === 'pad' ? '✕' : 'ENTER'}   LAUNCH`, x, h * .74, 40 * u, AM, 'left', F, 800, 0);
-    this.text(G.input.pad ? 'Controller connected' : 'Press any button on the DualShock 4 to connect it, or use keyboard and mouse', x, h * .74 + 46 * u, 19 * u, G.input.pad ? CY : WH, 'left', F, 500, 0); const b = G.best(); if (b) this.text(`Best time  ${fmt(b)}`, x, h * .74 + 76 * u, 19 * u, WH, 'left', F, 500, 0);
+    this.text(G.input.pad ? 'Controller connected' : 'Press any button on the DualShock 4 to connect it, or use keyboard and mouse', x, h * .74 + 46 * u, 19 * u, G.input.pad ? CY : WH, 'left', F, 500, 0); notes.forEach((n, i) => this.text((n.ok ? n.text + (n.warn.length ? ` (${n.warn.length} notes, see viewer.html?who=${n.who})` : '') : 'Using the built-in machine. ' + n.text).slice(0, 170), x, h * .93 + i * 24 * u, 16 * u, n.ok ? CY : AM, 'left', F, 500, 0)); const b = G.best(); if (b) this.text(`Best time  ${fmt(b)}`, x, h * .74 + 76 * u, 19 * u, WH, 'left', F, 500, 0);
   }
   pause(G, L) {
     const { g, w, h, u } = this; g.fillStyle = 'rgba(22,14,22,.84)'; g.fillRect(0, 0, w, h); this.text('PAUSED', w / 2, 100 * u, 66 * u, WH, 'center', F, 800, 0);
@@ -72,7 +74,7 @@ export class Hud {
       for (const c of G.world.caches) if (c.ready) { let [x, y] = f(c.x, c.z); x = clamp(x, 14, r.W - 14); y = clamp(y, 14, r.H - 14); g.fillStyle = '#5ff0d0'; g.fillRect(x - 8, y - 8, 16, 16); } let [x, y] = f(e.pos.x, e.pos.z); x = clamp(x, 16, r.W - 16); y = clamp(y, 16, r.H - 16); g.fillStyle = RD; g.beginPath(); g.moveTo(x, y - 15); g.lineTo(x + 13, y + 11); g.lineTo(x - 13, y + 11); g.fill(); g.fillStyle = WH; g.beginPath(); g.moveTo(cx, cy - 14); g.lineTo(cx + 10, cy + 10); g.lineTo(cx - 10, cy + 10); g.fill(); g.restore();
     }
     const row = (g, n, v, k, y, c, W) => { g.fillStyle = WH; g.textAlign = 'left'; g.font = `600 34px ${F}`; g.fillText(n, 20, y); g.textAlign = 'right'; g.font = `700 44px ${M}`; g.fillStyle = c; g.fillText(v, W - 20, y); g.fillStyle = '#1c3438'; g.fillRect(20, y + 28, W - 40, 16); g.fillStyle = c; g.fillRect(20, y + 28, (W - 40) * clamp(k), 16); };
-    { const g = base(a, 'HERON'); row(g, 'ARMOUR', Math.ceil(p.hp / 10), p.hp / 1000, 74, p.hp < 300 ? RD : CY, a.W); row(g, 'SHIELD', Math.ceil(p.shield / 4), p.shield / 400, 160, p.shield < 100 ? RD : CY, a.W); }
+    { const g = base(a, NAME.player); row(g, 'ARMOUR', Math.ceil(p.hp / 10), p.hp / 1000, 74, p.hp < 300 ? RD : CY, a.W); row(g, 'SHIELD', Math.ceil(p.shield / 4), p.shield / 400, 160, p.shield < 100 ? RD : CY, a.W); }
     { const g = base(b, 'WEAPONS'); row(g, 'RIFLE', p.beam, p.beam / 12, 74, p.beam < 3 ? RD : AM, b.W); row(g, 'VULCAN', Math.floor(p.vul), p.vul / 240, 160, p.vul < 40 ? RD : AM, b.W); } for (const s of S) s.t.needsUpdate = true;
   }
 }

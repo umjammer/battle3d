@@ -41,9 +41,13 @@ Press any button on the DualShock 4 (USB or Bluetooth) once so that the browser 
 - Caught by the arc lash: slash to cut it. Blades crossed: mash slash.
 - Teal beacons mark one-use supply crates (ammunition, shield, repairs).
 
+## Using your own models
+
+Put `player.glb` and / or `enemy.glb` in `models/`; see `models/README.md`. Preview them at `/viewer.html`.
+
 ## Source
 
-`src/main.js` game flow, cameras, rendering · `frame.js` inner frame and armour shapes · `player.js` `enemy.js` combat · `mech.js` models and poses ·
+`src/main.js` game flow, cameras, rendering · `models.js` loader for your own models · `frame.js` inner frame and armour shapes · `player.js` `enemy.js` combat · `mech.js` models and poses ·
 `world.js` terrain and sky · `toon.js` cel shading · `fx.js` effects · `cockpit.js` first-person layers ·
 `hud.js` overlay · `audio.js` synthesised sound and score · `input.js` controller mapping
 

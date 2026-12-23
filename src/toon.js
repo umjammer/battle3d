@@ -18,7 +18,7 @@ export function canvasTex(w, h, draw, srgb = true) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-const armourTex = canvasTex(1024, 1024, (g, W) => {
+export const armourTex = canvasTex(1024, 1024, (g, W) => {
   const r = rng(77);
   g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, W, W);
   for (let i = 0; i < 260; i++) { // gouache-like strokes
