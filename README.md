@@ -3,7 +3,8 @@
 A cel-shaded, cockpit-view mech duel in an open desert basin. You pilot the *Heron*; the furnace-driven
 *Thresher* is waiting. Break its balance, get in close, and take its arm.
 
-All machines, names, models, textures, sound and music are original and generated in code.
+Machine designs, names, armour, weapons, textures, sound and music are original and generated in code. The inner
+mechanical frame under the armour is adapted from the CC0 model in `assets/CREDITS.md`.
 
 ## Run
 
@@ -42,7 +43,7 @@ Press any button on the DualShock 4 (USB or Bluetooth) once so that the browser 
 
 ## Source
 
-`src/main.js` game flow, cameras, rendering · `player.js` `enemy.js` combat · `mech.js` models and poses ·
+`src/main.js` game flow, cameras, rendering · `frame.js` inner frame and armour shapes · `player.js` `enemy.js` combat · `mech.js` models and poses ·
 `world.js` terrain and sky · `toon.js` cel shading · `fx.js` effects · `cockpit.js` first-person layers ·
 `hud.js` overlay · `audio.js` synthesised sound and score · `input.js` controller mapping
 

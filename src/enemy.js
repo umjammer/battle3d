@@ -13,7 +13,7 @@ const MOVES = {
 export class Enemy {
   constructor(game) { this.g = game; this.rig = makeThresher(); game.scene.add(this.rig.root); this.lash = new Lash(game.scene); this.trail = new Trail(game.scene, '#ff6a2a'); this.pos = V(); this.vel = V(); this.reset(); }
   reset() {
-    const r = this.rig; for (const s of ['R', 'L']) { const sh = r.j['sh' + s]; if (r.pads[s].parent !== sh) { sh.add(r.pads[s]); } r.pads[s].position.set(0, 0, 0); r.pads[s].rotation.set(0, 0, 0); r.pads[s].scale.set(1, 1, 1); r.joints[s].visible = false; if (sh.parent !== r.j.torso) r.j.torso.add(sh); sh.position.set(s === 'R' ? -3.7 : 3.7, 4.5, 0); sh.scale.set(1, 1, 1); }
+    const r = this.rig; for (const s of ['R', 'L']) { const sh = r.j['sh' + s]; if (r.pads[s].parent !== sh) { sh.add(r.pads[s]); } r.pads[s].position.set(0, 0, 0); r.pads[s].rotation.set(0, 0, 0); r.pads[s].scale.set(1, 1, 1); r.joints[s].visible = false; if (sh.parent !== r.j.torso) r.j.torso.add(sh); sh.position.set(s === 'R' ? -r.shX : r.shX, 4.5, 0); sh.scale.set(1, 1, 1); }
     Object.assign(this, { yaw: Math.PI, hp: 2200, bal: 0, balT: 0, exposed: null, poise: 0, state: 'idle', t: 0, dur: 1, move: null, strafe: 1, grounded: true, flash: 0, guardUp: 0, cd: 1.2, hoverT: 0, combo: 0, evadeCd: 0, lashT: 0, taunt: 0, dead: false, glintT: 0 });
     this.pos.set(0, 0, 60); this.pos.y = this.g.world.floor(0, 60); this.vel.set(0, 0, 0); r.pose('idle'); r.snap(); this.lash.hide(); r.eye.color.set('#9dffb0').multiplyScalar(2);
   }

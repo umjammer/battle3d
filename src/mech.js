@@ -1,6 +1,7 @@
 // Machine models and the pose-driven rig. Models face +Z; the right arm is on -X.
 import * as THREE from 'three';
 import { Parts, plate, cyl, hull, glow, armour, ghostMat, ink } from './toon.js';
+import { bone, shell, bell, hose, drum } from './frame.js';
 import { clamp, damp } from './util.js';
 
 const J = { torso: ['pelvis', 0, .8, 0], head: ['torso', 0, 5.7, .2], shR: ['torso', -3.7, 4.5, 0], elR: ['shR', 0, -3.2, 0], haR: ['elR', 0, -3.3, 0], shL: ['torso', 3.7, 4.5, 0], elL: ['shL', 0, -3.2, 0], haL: ['elL', 0, -3.3, 0],
@@ -30,10 +31,12 @@ export const POSES = {
 
 export class Rig {
   j = {}; cur = {}; target = POSES.idle; rate = 10; phase = 0; walk = 0; fold = 1; lights = {};
-  constructor(parts, scale = 1) {
+  constructor(parts, scale = 1, { thigh = 4, shin = 3.7, shX = 3.7 } = {}) {
+    Object.assign(this, { thigh, shin, shX });
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.body.scale.setScalar(scale);
     this.j.pelvis = new THREE.Group(); this.body.add(this.j.pelvis); this.j.pelvis.position.y = 9;
     for (const [n, [p, x, y, z]] of Object.entries(J)) { const g = new THREE.Group(); g.position.set(x, y, z); this.j[p].add(g); this.j[n] = g; this.cur[n] = [...BASE[n]]; }
+    for (const s of ['R', 'L']) { this.j['knee' + s].position.y = -thigh; this.j['foot' + s].position.y = -shin; this.j['sh' + s].position.x = s === 'R' ? -shX : shX; }
     for (const n in parts) this.j[n].add(parts[n]);
   }
   pose(p, rate = 10) { this.target = typeof p === 'string' ? POSES[p] : p; this.rate = rate; }
@@ -46,7 +49,7 @@ export class Rig {
     const j = this.j;
     j.hipR.rotation.x += -s * .55 * w; j.kneeR.rotation.x += Math.max(0, c) * .75 * w; j.hipL.rotation.x += s * .55 * w; j.kneeL.rotation.x += Math.max(0, -c) * .75 * w;
     j.shR.rotation.x += s * .18 * w; j.shL.rotation.x += -s * .22 * w; j.torso.rotation.y += -s * .09 * w; j.torso.rotation.x += .07 * w;
-    let low = 0; for (const k of ['R', 'L']) { const a = j['hip' + k].rotation.x, b = a + j['knee' + k].rotation.x; j['foot' + k].rotation.x = -b * (this.toe ?? 1) - j.pelvis.rotation.x; low = Math.max(low, 4 * Math.cos(a) + 3.7 * Math.cos(b)); }
+    let low = 0; for (const k of ['R', 'L']) { const a = j['hip' + k].rotation.x, b = a + j['knee' + k].rotation.x; j['foot' + k].rotation.x = -b * (this.toe ?? 1) - j.pelvis.rotation.x; low = Math.max(low, this.thigh * Math.cos(a) + this.shin * Math.cos(b)); }
     j.pelvis.position.y = damp(j.pelvis.position.y, low + 1.3, 25, dt);
     return Math.floor(this.phase / Math.PI) !== before && w > .3;
   }
@@ -78,57 +81,80 @@ export function shield() { // asymmetric kite made of three overlapping slabs
 }
 
 // ---------------------------------------------------------------- HERON (player)
-const H = { T: '#2f7076', B: '#ece0c6', Y: '#e0a02e', D: '#39444c', K: '#262d34', M: '#7d8c90' };
-export function heronForearm() { const P = new Parts(); P.add(cyl(.6, .6, 1.4, 10), H.K, [0, 0, 0], [0, 0, 1.57]).add(plate(1.5, 2.7, 1.7, { b: .3, tx: .75, tz: .8 }), H.B, [0, -1.6, 0], [Math.PI, 0, 0]).add(plate(.5, 2.1, 1.1, { b: .15 }), H.T, [0, -1.5, -.95]).add(plate(1.7, .35, 1.9, { b: .1 }), H.Y, [0, -2.75, 0]); return P.build(); }
-export function heronHand() { const P = new Parts(); P.add(plate(1, 1, 1.1, { b: .2 }), H.D, [0, -.1, 0]); for (let i = 0; i < 4; i++) P.add(plate(.95, .22, .3, { b: .06 }), H.K, [0, -.5 + i * .27, .62]); return P.build(); }
+const H = { T: '#2f7076', B: '#ece0c6', Y: '#e0a02e', D: '#39444c', K: '#262d34', M: '#7d8c90', F: '#56616a' };
+/** Hydraulic ram: dark sleeve with a bright rod, running down -Y. */
+const ram = (P, x, y, z, h, r = .16, tilt = 0) => P.add(cyl(r, r, h * .55, 8), H.K, [x, y - h * .27, z], [tilt, 0, 0]).add(cyl(r * .55, r * .55, h * .5, 8), '#cdd3d2', [x, y - h * .72, z - Math.sin(tilt) * h * .45], [tilt, 0, 0]);
+export function heronForearm() {
+  const P = new Parts(); P.add(bone('elL', 1.05), H.F).add(drum(.62, 1.35), H.K, [0, 0, 0], [0, 0, 1.57]).add(drum(.36, 1.5), H.Y, [0, 0, 0], [0, 0, 1.57]);
+  P.add(shell([[-2.9, .78, .82], [-2.3, .92, 1.0], [-1.1, 1.02, 1.12], [-.55, .8, .9]], 3.7, .16), H.B, [0, 0, 0], [0, Math.PI, 0]).add(shell([[-2.5, .72, .8], [-1.5, .84, .95], [-.9, .7, .8]], 1.7, .16), H.T);
+  P.add(shell([[-2.3, 1.08, 1.2], [-1.3, 1.18, 1.3], [-.95, 1.05, 1.15]], 1.3, .12), H.T, [0, 0, 0], [0, Math.PI, 0]).add(shell([[-3.02, .84, .88], [-2.74, .88, .92]], 6.2, .2, 14), H.Y); ram(P, .62, -.5, .55, 1.9, .11); return P.build();
+}
+export function heronHand() {
+  const P = new Parts(); P.add(plate(1, .95, 1.05, { b: .24 }), H.D, [0, -.1, 0]).add(plate(1.08, .55, .7, { b: .16 }), H.B, [0, .1, -.38]);
+  for (let i = 0; i < 4; i++) P.add(plate(.62, .23, .3, { b: .08 }), H.K, [-.2, -.5 + i * .27, .64]).add(plate(.34, .23, .42, { b: .08 }), H.F, [.34, -.5 + i * .27, .55]); P.add(plate(.28, .6, .32, { b: .08 }), H.F, [-.52, .2, .5], [.5, 0, 0]); return P.build();
+}
 export function makeHeron() {
-  const { T, B, Y, D, K, M } = H, eye = glow('#ffc65c', 2), jet = glow('#9ff3ff', 1.6);
+  const { T, B, Y, D, K, M, F } = H, eye = glow('#ffc65c', 2), jet = glow('#9ff3ff', 1.6), thigh = 4.5, shin = 4.3;
+  const tor = new Parts().add(bone('torso', 1, 1), F).add(drum(1.15, 1.3), K, [0, -.1, 0]).add(drum(1.3, .8), F, [0, .75, 0]).add(drum(1.45, .8), K, [0, 1.5, 0]);
+  tor.add(shell([[2.1, 1.7, 1.5], [2.9, 2.35, 2.0], [4.0, 2.6, 2.25], [4.9, 2.2, 1.75], [5.25, 1.5, 1.15]], 2.9, .3, 14), T) // main chest shell
+    .add(shell([[1.9, 1.0, 1.9], [2.7, 1.35, 2.4], [3.7, 1.5, 2.62], [4.5, 1.25, 2.25]], 1.7, .22, 10), B) // centre prow
+    .add(shell([[1.55, .6, 2.0], [2.2, .75, 2.35], [2.6, .7, 2.6]], 1.5, .2, 6), Y)
+    .add(shell([[4.95, 1.75, 1.6], [5.6, 1.95, 1.8], [5.85, 1.8, 1.65]], 4.2, .2, 14), D); // collar
+  tor.add(drum(.62, .7), K, [-1.75, 3.75, 1.75], [1.3, 0, .45]).add(drum(.36, .8), M, [-1.76, 3.75, 1.8], [1.3, 0, .45]); for (let i = 0; i < 3; i++) tor.add(plate(.9, .12, .3, { b: .04 }), K, [1.8, 3.4 + i * .32, 1.62], [0, .7, 0]);
+  tor.pair(plate(.8, 1.9, 1.7, { b: .25, tz: .8 }), D, [2.55, 4.3, 0], [0, 0, -.1]).add(hose([[1.1, 1.3, 1.0], [1.7, 1.9, .9], [2.0, 2.7, .3], [1.6, 3.2, -1.2]], .17), K).add(hose([[1.1, 1.3, 1.0], [1.7, 1.9, .9], [2.0, 2.7, .3], [1.6, 3.2, -1.2]].map(([x, y, z]) => [-x, y, z]), .17), K);
+  tor.add(plate(3, 3, 1.4, { b: .35 }), D, [0, 3.6, -1.8]).add(shell([[2.2, 1.5, .9], [3.6, 1.75, 1.15], [4.9, 1.3, .8]], 2.7, .2), T, [0, 0, -2.0], [0, Math.PI, 0])
+    .add(drum(1.25, 1.15), T, [-1.9, 4.9, -2.5], [0, 0, 1.57]).add(drum(.75, 1.35), Y, [-1.9, 4.9, -2.5], [0, 0, 1.57]).add(plate(1.5, 2.6, 1.2, { b: .3, tz: .7 }), B, [1.7, 4.5, -2.7], [-.2, 0, 0]).add(cyl(.05, .11, 5, 6), D, [2.1, 7, -3], [-.3, 0, 0])
+    .pair(bell(.75, 1.05, 1.7), M, [.95, 2.9, -3.0], [.45, 0, 0]).light(new THREE.SphereGeometry(.5, 10, 8), jet, [.95, 1.75, -3.5]).light(new THREE.SphereGeometry(.5, 10, 8), jet, [-.95, 1.75, -3.5]);
   const parts = {
-    pelvis: new Parts().add(plate(3, 1.5, 2.2, { b: .3 }), D, [0, 0, 0]).add(plate(1.2, 1.9, .8, { b: .2 }), Y, [0, -.4, 1.2]).pair(plate(1.7, 2.6, .5, { b: .15, tx: .8 }), T, [1.6, -.7, 1.3], [-.18, 0, .12]).pair(plate(.5, 2.7, 2.2, { b: .15, tz: .8 }), B, [2.7, -.6, 0], [0, 0, .2]).add(plate(2.6, 2.3, .5, { b: .15 }), T, [0, -.6, -1.4], [.2, 0, 0]),
-    torso: new Parts().add(cyl(1.2, 1.4, 2, 10), K, [0, .6, 0]).add(plate(3.4, 1.7, 2.6, { b: .3, tx: 1.2 }), D, [0, 1.6, 0]).add(plate(4.4, 3, 3.1, { b: .5, tx: 1.15, tz: .75 }), T, [0, 3.6, .1]).add(hull([[-1.5, 4.8, 1.2], [1.5, 4.8, 1.2], [1.1, 2.2, 1.7], [-1.1, 2.2, 1.7], [-.8, 4.2, 2.2], [.8, 4.2, 2.2], [.5, 2.7, 2.5], [-.5, 2.7, 2.5]]), B)
-      .add(plate(1.2, 1, .8, { b: .15 }), K, [-1.75, 3.8, 1.5]).add(plate(.9, .5, .9, { b: .1 }), Y, [1.75, 4.2, 1.5]).add(plate(2, .9, 2, { b: .2 }), D, [0, 5.2, 0])
-      .add(plate(3, 3.2, 1.5, { b: .3 }), D, [0, 3.6, -2]).add(cyl(1.25, 1.25, 1.1, 14), T, [-1.9, 4.9, -2.6], [0, 0, 1.57]).add(cyl(.7, .7, 1.3, 12), Y, [-1.9, 4.9, -2.6], [0, 0, 1.57]).add(plate(1.5, 2.6, 1.3, { b: .3 }), B, [1.7, 4.4, -2.8], [-.2, 0, 0]).add(cyl(.09, .12, 5, 6), D, [2.1, 7, -3.1], [-.3, 0, 0]).pair(cyl(.7, .95, 1.6, 10), M, [1, 2, -3], [.5, 0, 0]).pair(new THREE.CircleGeometry(.1, 3), K, [1, 1, -3]).light(new THREE.SphereGeometry(.55, 10, 8), jet, [1, 1.35, -3.35]).light(new THREE.SphereGeometry(.55, 10, 8), jet, [-1, 1.35, -3.35]),
-    head: new Parts().add(cyl(.5, .6, .8, 8), K, [0, 0, 0]).add(hull([[-1.7, .8, .5], [1.7, .8, .5], [-1.5, 1.5, .4], [1.5, 1.5, .4], [-1.2, 1.7, -1], [1.2, 1.7, -1], [-1.1, .6, -1.2], [1.1, .6, -1.2], [-.7, .3, 1], [.7, .3, 1], [-.9, 1.4, 1.2], [.9, 1.4, 1.2]]), B).add(plate(2.9, .5, .7, { b: .1 }), K, [0, 1.05, .8]).add(plate(.4, .9, 1.6, { b: .1 }), T, [1.75, 1.2, -.2]).add(plate(.14, .3, 4.2, { b: .04 }), Y, [1.95, 1.8, -2], [.35, 0, 0]).light(new THREE.BoxGeometry(2.5, .2, .1), eye, [0, 1.08, 1.17]),
+    torso: tor,
+    pelvis: new Parts().add(bone('pelvis', 1), F).add(plate(2.6, 1.1, 1.9, { b: .3 }), D, [0, .1, 0]).add(shell([[-1.6, .55, 1.35], [-.7, .7, 1.6], [.45, .65, 1.45]], 1.8, .2, 6), Y).pair(shell([[-2.3, 1.15, 1.1], [-1.1, 1.05, 1.0], [.35, .8, .75]], 1.7, .18), T, [1.35, 0, .55], [0, .25, 0]).pair(shell([[-2.6, 1.3, 1.5], [-1.2, 1.2, 1.35], [.4, .85, 1.0]], 1.5, .18), B, [1.75, 0, 0], [0, 1.57, .06]).add(shell([[-1.9, 1.6, 1.1], [-.6, 1.5, 1.1], [.4, 1.2, .9]], 1.9, .18), T, [0, 0, -.5], [0, Math.PI, 0]),
+    head: new Parts().add(cyl(.5, .62, .8, 10), K, [0, 0, 0]).add(shell([[.3, .85, 1.0], [.8, 1.15, 1.25], [1.5, 1.2, 1.25], [2.05, .95, .95], [2.3, .35, .4]], 6.28, .2, 20), B).add(shell([[.84, 1.28, 1.4], [1.36, 1.3, 1.4]], 2.8, .16, 14), K).add(shell([[1.36, 1.38, 1.62], [1.62, 1.28, 1.42]], 2.9, .2, 14), T).add(shell([[.35, .8, 1.15], [.8, .95, 1.4]], 1.4, .2, 6), D).add(drum(.48, .5), T, [1.3, 1.2, -.2], [0, 0, 1.57]).add(plate(.14, .3, 3.8, { b: .04 }), Y, [1.55, 1.75, -1.9], [.35, 0, 0]).light(shell([[1.0, 1.33, 1.45], [1.2, 1.33, 1.45]], 2.3, .05, 14), eye),
     haR: heronHand(), haL: heronHand(), elR: heronForearm(), elL: heronForearm(),
   };
   for (const s of ['R', 'L']) {
-    const k = s === 'R' ? -1 : 1;
-    parts['sh' + s] = new Parts().add(cyl(.8, .8, 1.6, 10), K, [0, 0, 0], [0, 0, 1.57]).add(plate(1.2, 3, 1.3, { b: .2 }), D, [0, -1.7, 0]).add(plate(2.4, 1.7, 2.9, { b: .4, tx: .75, tz: .75 }), k > 0 ? T : B, [k * .6, .5, 0], [0, 0, k * -.15]).add(plate(.4, 2.3, 2.2, { b: .15, tz: .7 }), k > 0 ? B : T, [k * 1.55, -.6, 0], [0, 0, k * .12]).add(plate(1.5, .3, 2.3, { b: .08 }), Y, [k * .7, 1.4, 0], [0, 0, k * -.15]).build();
-    parts['hip' + s] = new Parts().add(cyl(.75, .75, 1.5, 10), K, [0, 0, 0], [0, 0, 1.57]).add(plate(1.7, 3.6, 2, { b: .3, tx: 1.1, tz: 1.1 }), B, [0, -1.9, 0]).add(plate(1, 1.2, .5), T, [0, -1.6, 1.1]).build();
-    parts['knee' + s] = new Parts().add(cyl(.8, .8, 1.7, 10), K, [0, 0, 0], [0, 0, 1.57]).add(plate(1.9, 3.6, 2.3, { b: .3, tx: .8, tz: .75 }), T, [0, -1.9, -.15], [Math.PI, 0, 0]).add(hull([[-.8, .6, .7], [.8, .6, .7], [0, 1, .9], [-.9, -1, 1.1], [.9, -1, 1.1], [0, -3, 1.5], [0, -.6, 1.9]]), B).add(plate(.4, 3.4, 1.2, { b: .12, tz: .4 }), Y, [k * 1.1, -2, -.7]).build();
-    parts['foot' + s] = new Parts().add(plate(1.8, .9, 4.4, { b: .25, tz: .7, sz: -.3 }), D, [0, -.35, .5]).add(plate(1.5, .8, 2, { b: .2, tz: .6 }), B, [0, .15, .9]).add(plate(1.3, .7, 1.2), T, [0, -.4, -1.7]).build();
+    const k = s === 'R' ? -1 : 1, c1 = k > 0 ? T : B, c2 = k > 0 ? B : T;
+    const sh = new Parts().add(bone('sh' + s, 1.05), F).add(drum(.85, 1.5), K, [0, 0, 0], [0, 0, 1.57]).add(shell([[-2.6, .78, .82], [-1.6, .95, 1.0], [-1.0, .8, .85]], 3.6, .16), D, [0, 0, 0], [0, k * 1.57, 0]);
+    sh.add(shell([[-1.05, 1.75, 1.75], [-.1, 1.8, 1.8], [.8, 1.5, 1.5], [1.4, .8, .8], [1.55, .2, .2]], 3.7, .2, 14), c1, [k * .25, .1, 0], [0, k * 1.57, 0]).add(shell([[-2.0, 1.75, 1.75], [-1.0, 2.0, 2.0], [-.3, 2.02, 2.02]], 2.3, .18, 10), c2, [k * .25, .1, 0], [0, k * 1.57, 0]).add(shell([[.25, 1.9, 1.9], [.55, 1.8, 1.8]], 3.3, .16, 12), Y, [k * .25, .1, 0], [0, k * 1.57, 0]); parts['sh' + s] = sh.build();
+    const th = new Parts().add(bone('hip' + s, 1.1, thigh / 4), F).add(drum(.85, 1.5), K, [0, 0, 0], [0, 0, 1.57]).add(shell([[-3.7, .95, 1.0], [-2.4, 1.15, 1.2], [-.9, 1.1, 1.15], [-.4, .9, .95]], 3.5, .18, 12), B).add(shell([[-3.0, 1.2, 1.25], [-1.9, 1.32, 1.36], [-1.3, 1.25, 1.3]], 1.2, .14, 6), T, [0, 0, 0], [0, k * .9, 0]); ram(th, .4, -.9, -1.0, 3.1, .17); ram(th, -.4, -.9, -1.0, 3.1, .17); parts['hip' + s] = th.build();
+    const kn = new Parts().add(bone('knee' + s, 1.1, shin / 3.7), F).add(drum(.85, 1.7), K, [0, 0, 0], [0, 0, 1.57]).add(drum(.45, 1.86), Y, [0, 0, 0], [0, 0, 1.57]).add(shell([[-4.1, 1.15, 1.2], [-3.0, 1.2, 1.35], [-1.6, 1.12, 1.32], [-.7, .95, 1.1]], 3.3, .18, 12), T);
+    kn.add(shell([[-3.4, .35, 1.45], [-2.0, .62, 1.62], [-.6, .75, 1.55], [.35, .7, 1.35], [.85, .4, 1.1]], 2.0, .18, 6), B).add(shell([[-3.6, 1.2, 1.35], [-2.2, 1.35, 1.6], [-1.0, .95, 1.1]], 1.7, .16, 8), B, [0, 0, -.1], [0, Math.PI, 0]).add(plate(.32, 3, 1.1, { b: .12, tz: .4 }), Y, [k * 1.22, -2.3, -.6]); ram(kn, .55, -.3, -.85, 3.4, .15); ram(kn, -.55, -.3, -.85, 3.4, .15); parts['knee' + s] = kn.build();
+    parts['foot' + s] = new Parts().add(drum(.6, 1.5), K, [0, .1, 0], [0, 0, 1.57]).pair(plate(.85, .85, 2.6, { b: .25, tz: .75, sz: -.25 }), D, [.48, -.38, 1.7]).add(plate(1.7, .85, 2, { b: .25 }), D, [0, -.38, .1]).add(shell([[-.5, 1.15, 1.75], [.1, 1.05, 1.5], [.6, .8, .95]], 2.6, .2, 10), B, [0, 0, .3]).add(plate(1.2, .75, 1.3, { b: .2, tz: .7 }), T, [0, -.42, -1.6]).build();
   }
   for (const n in parts) if (parts[n] instanceof Parts) parts[n] = parts[n].build();
-  const rig = new Rig(parts); rig.blade = beamBlade(); rig.j.haR.add(rig.blade); rig.rifle = rifle(); rig.j.haR.add(rig.rifle);
-  rig.shield = shield(); rig.shield.position.set(1.3, -1.8, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield); return rig;
+  const rig = new Rig(parts, .95, { thigh, shin }); rig.blade = beamBlade(); rig.j.haR.add(rig.blade); rig.rifle = rifle(); rig.j.haR.add(rig.rifle);
+  rig.shield = shield(); rig.shield.position.set(1.45, -1.8, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield); return rig;
 }
 
 // ---------------------------------------------------------------- THRESHER (opponent)
 export function makeThresher() {
-  const O = '#8e2f35', C = '#3a3336', V = '#5fa08a', I = '#211c22', S = '#b9a48c', Q = '#5e2230';
+  const O = '#8e2f35', C = '#3a3336', V = '#5fa08a', I = '#211c22', S = '#b9a48c', Q = '#5e2230', F = '#5c5358';
   const eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5), joint = glow('#ffcf6a', 1.8);
-  const chain = (P, x, z, ry) => { for (let i = 0; i < 4; i++) P.add(plate(1.5 - i * .1, 1.05, .3, { b: .08 }), i % 2 ? C : O, [x + Math.sin(ry) * i * .16, -.6 - i * .95, z + Math.cos(ry) * i * .16], [-.12, ry, 0]); };
-  const pel = new Parts().add(plate(3.8, 1.8, 2.8, { b: .4 }), C); for (const a of [-1.9, 0, 1.9]) chain(pel, a, 1.6, a * .15); for (const a of [-1.6, 0, 1.6]) chain(pel, a, -1.7, Math.PI); chain(pel, 2.5, 0, 1.57); chain(pel, -2.5, 0, -1.57);
-  const tor = new Parts().add(cyl(1.6, 1.8, 2, 12), I, [0, .6, 0]).add(cyl(2.4, 1.9, 1.6, 12), C, [0, 1.7, 0]).add(plate(5.6, 3.6, 4, { b: .9, tx: .9, tz: .8 }), O, [0, 3.7, 0]).add(plate(2.6, 2.2, .7, { b: .25 }), I, [0, 3.5, 2]).add(plate(3.4, 1.1, 3, { b: .3 }), Q, [0, 5.6, -.2]).pair(plate(1.2, 2.9, .5, { b: .15 }), S, [2, 3.6, 2], [0, .25, 0]);
-  tor.add(plate(4, 3.4, 2, { b: .4 }), C, [0, 3.8, -2.6]); for (const [x, h] of [[-1.3, 5], [0, 6.2], [1.3, 4.4]]) tor.add(cyl(.42, .55, h, 9), V, [x, 5.6, -3.3], [-.22, 0, 0]).light(new THREE.CircleGeometry(.38, 10), fire, [x, 5.6 + h / 2 * .97, -3.32 - h * .11], [-1.79, 0, 0]);
-  for (let i = 0; i < 4; i++) tor.light(new THREE.BoxGeometry(2.0, .2, .1), fire, [0, 2.8 + i * .45, 2.37]);
-  const hd = new Parts().add(cyl(.9, 1.2, .8, 10), I, [0, .1, 0]).add(cyl(1.0, 1.15, 2, 8), C, [0, 1.3, .1]).add(cyl(.25, 1.35, .9, 8), O, [0, 2.7, .1]).add(cyl(.16, .2, .7, 6), V, [0, 3.4, .1]).add(plate(2.7, .5, 2.4, { b: .15 }), Q, [0, .55, .2]); // lantern head
-  for (const a of [-.55, 0, .55]) hd.light(new THREE.BoxGeometry(.17, 1.35, .12), eye, [Math.sin(a) * 1.13, 1.35, Math.cos(a) * 1.13 + .1], [0, a, 0]); for (const a of [-.85, -.28, .28, .85]) hd.add(plate(.22, 2, .25, { b: .04 }), S, [Math.sin(a) * 1.2, 1.4, Math.cos(a) * 1.2 + .1], [0, a, 0]);
+  const pel = new Parts().add(bone('pelvis', 1.35), F).add(drum(2.1, 1.6), C, [0, .1, 0]); // apron of lapped plates all the way round
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; for (let r = 0; r < 3; r++) pel.add(shell([[-1.35 - r * .95, 2.75 + r * .34, 2.45 + r * .32], [-.35 - r * .95, 2.6 + r * .34, 2.3 + r * .32]], .6, .16, 3), (i + r) % 2 ? C : O, [0, .2, 0], [0, a, 0]); }
+  const tor = new Parts().add(bone('torso', 1.25), F).add(drum(1.8, 1.1), F, [0, 0, 0]).add(drum(2.0, .9), I, [0, .8, 0]).add(drum(2.25, .8), C, [0, 1.6, 0]);
+  tor.add(shell([[1.9, 2.3, 2.0], [2.8, 3.1, 2.6], [4.1, 3.3, 2.7], [5.2, 2.6, 2.1], [5.8, 1.5, 1.3]], 6.28, .35, 24), O).add(shell([[2.0, 2.5, 2.2], [2.35, 2.95, 2.5]], 6.28, .3, 22), S)
+    .add(drum(1.5, .8, 20), I, [0, 3.6, 2.5], [1.57, 0, 0]).add(new THREE.TorusGeometry(1.45, .2, 8, 22), S, [0, 3.6, 2.85]).add(shell([[4.9, 2.3, 2.1], [5.6, 2.2, 2.0], [6.2, 1.8, 1.65]], 4.6, .25, 16), Q);
+  for (let i = 0; i < 5; i++) { const y = (i - 2) * .46, w = 2 * Math.sqrt(1.2 * 1.2 - y * y); tor.light(new THREE.BoxGeometry(w, .2, .1), fire, [0, 3.6 + y, 2.93]); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; tor.add(cyl(.11, .11, .3, 6), I, [Math.cos(a) * 1.45, 3.6 + Math.sin(a) * 1.45, 3.05], [1.57, 0, 0]); }
+  tor.add(hose([[1.7, 1.6, 1.5], [2.7, 1.9, 1.7], [3.2, 2.9, 1.2], [2.8, 3.6, -.4], [1.8, 4, -2.4]], .26), I).add(hose([[1.7, 1.6, 1.5], [2.7, 1.9, 1.7], [3.2, 2.9, 1.2], [2.8, 3.6, -.4], [1.8, 4, -2.4]].map(([x, y, z]) => [-x, y, z]), .26), I).add(hose([[1.3, 1.4, 1.7], [2.2, 1.4, 2.0], [2.9, 2.2, 1.7], [2.9, 3.0, .2]], .2), V).add(hose([[1.3, 1.4, 1.7], [2.2, 1.4, 2.0], [2.9, 2.2, 1.7], [2.9, 3.0, .2]].map(([x, y, z]) => [-x, y, z]), .2), V);
+  tor.add(plate(4.2, 3.4, 2, { b: .6 }), C, [0, 3.8, -2.8]); for (const [x, h] of [[-1.4, 5], [0, 6.2], [1.4, 4.4]]) { tor.add(cyl(.42, .55, h, 12), V, [x, 5.6, -3.5], [-.22, 0, 0]).light(new THREE.CircleGeometry(.38, 10), fire, [x, 5.6 + h / 2 * .97, -3.52 - h * .11], [-1.79, 0, 0]); for (const q of [.12, .34]) tor.add(new THREE.TorusGeometry(.5, .09, 6, 14), S, [x, 5.6 + h * q, -3.5 - h * q * .22], [1.35, 0, 0]); }
+  const hd = new Parts().add(cyl(.95, 1.3, .8, 14), I, [0, .1, 0]).add(cyl(.95, 1.1, 2, 14), C, [0, 1.3, .1]).add(shell([[2.2, 1.5, 1.5], [2.5, 1.2, 1.2], [2.95, .7, .7], [3.15, .3, .3]], 6.28, .2, 18), O, [0, 0, .1]).add(drum(.25, .6, 10), V, [0, 3.3, .1]).add(shell([[.15, 1.6, 1.6], [.6, 1.45, 1.45]], 6.28, .3, 18), Q, [0, 0, .1]); // lantern head
+  for (const a of [-.55, 0, .55]) hd.light(new THREE.BoxGeometry(.17, 1.35, .12), eye, [Math.sin(a) * 1.13, 1.35, Math.cos(a) * 1.13 + .1], [0, a, 0]); for (let i = 0; i < 11; i++) { const a = -.85 + i * .5712; hd.add(cyl(.09, .09, 1.9, 6), S, [Math.sin(a) * 1.32, 1.4, Math.cos(a) * 1.32 + .1]); }
   const parts = { pelvis: pel.build(), torso: tor.build(), head: hd.build() }, pads = {}, joints = {};
   for (const s of ['R', 'L']) {
-    const k = s === 'R' ? -1 : 1, pad = new Parts(); // tiled pauldron, comes off in the first break
-    for (let i = 0; i < 4; i++) pad.add(plate(3.5 - i * .25, .55, 3.9 - i * .35, { b: .12, tx: .85, tz: .9 }), i % 2 ? S : O, [k * (.5 + i * .48), 1.5 - i * .75, 0], [0, 0, k * (-.25 - i * .26)]);
-    const sh = new Parts().add(cyl(1.05, 1.05, 2, 12), I, [0, 0, 0], [0, 0, 1.57]).add(plate(1.6, 3, 1.8, { b: .3 }), C, [0, -1.8, 0]).build(); pads[s] = pad.build(); sh.add(pads[s]);
+    const k = s === 'R' ? -1 : 1, pad = new Parts(); // lapped, curved pauldron; comes off in the first break and bares the frame
+    for (let i = 0; i < 5; i++) pad.add(shell([[-.55, 2.15 - i * .06, 2.3 - i * .06], [.25, 2.0 - i * .06, 2.15 - i * .06], [.6, 1.75, 1.9]], 2.75, .2, 12), i % 2 ? S : O, [k * (-.1 + i * .16), 1.35 - i * .72, 0], [0, k * 1.57, 0]);
+    pad.add(shell([[1.2, 1.9, 2.05], [1.9, 1.3, 1.4], [2.2, .4, .5]], 3.6, .22, 12), Q, [0, .1, 0], [0, k * 1.57, 0]);
+    const sg = new Parts().add(bone('sh' + s, 1.45), F).add(drum(1.05, 1.9), I, [0, 0, 0], [0, 0, 1.57]).add(shell([[-2.9, 1.05, 1.1], [-2.0, 1.2, 1.25], [-1.5, 1.05, 1.1]], 4, .18), C, [0, 0, 0], [0, k * 1.57, 0]); ram(sg, 0, -.4, -.95, 2.4, .17); const sh = sg.build(); pads[s] = pad.build(); sh.add(pads[s]);
     joints[s] = new THREE.Mesh(new THREE.TorusGeometry(1.05, .28, 8, 18), joint); joints[s].rotation.y = 1.57; joints[s].position.x = k * -.3; joints[s].visible = false; sh.add(joints[s]); parts['sh' + s] = sh;
-    const el = new Parts().add(cyl(.85, .85, 1.8, 12), I, [0, 0, 0], [0, 0, 1.57]).add(plate(2.1, 2.9, 2.3, { b: .35, tx: .75, tz: .75 }), O, [0, -1.65, 0], [Math.PI, 0, 0]).add(plate(2.3, .5, 2.5, { b: .1 }), S, [0, -2.8, 0]);
-    if (s === 'L') { for (let i = 0; i < 5; i++) el.add(cyl(.18, .18, 1.7, 7), I, [(i - 2) * .42, -2.6, 1.35 - Math.abs(i - 2) * .12]); el.add(cyl(1, 1, 1.1, 14), V, [1.2, -1.4, 0], [0, 0, 1.57]); } else el.add(plate(.7, 2.2, 1.3, { b: .15 }), V, [-1.15, -1.4, 0]);
-    parts['el' + s] = el.build();
-    const ha = new Parts().add(plate(1.3, 1.1, 1.3, { b: .2 }), C, [0, -.1, 0]); for (let i = 0; i < 4; i++) ha.add(plate(1.1, .25, .4, { b: .06 }), I, [0, -.55 + i * .3, .75]); parts['ha' + s] = ha.build();
-    parts['hip' + s] = new Parts().add(cyl(.95, .95, 1.8, 12), I, [0, 0, 0], [0, 0, 1.57]).add(plate(2.2, 3.5, 2.4, { b: .4, tx: 1.05 }), C, [0, -1.9, 0]).build();
-    parts['knee' + s] = new Parts().add(cyl(1, 1, 2, 12), I, [0, 0, 0], [0, 0, 1.57]).add(plate(3.1, 3.8, 3.4, { b: .5, tx: .68, tz: .66 }), O, [0, -1.9, -.2], [0, 0, 0]).add(plate(2, 1.6, .8, { b: .25, tx: .7 }), S, [0, -.1, 1.2]).add(plate(3.3, .5, 3.6, { b: .1 }), Q, [0, -3.3, -.2]).build();
-    parts['foot' + s] = new Parts().add(plate(3.2, .9, 4.6, { b: .3, tx: .8, tz: .75 }), C, [0, -.35, .4]).pair(plate(.9, .6, 1.4, { b: .15 }), S, [.8, -.45, 2.7]).build();
+    const el = new Parts().add(bone('el' + s, 1.4), F).add(drum(.9, 1.8), I, [0, 0, 0], [0, 0, 1.57]).add(shell([[-3.0, 1.1, 1.2], [-2.0, 1.4, 1.5], [-1.0, 1.3, 1.4], [-.6, 1.05, 1.1]], 4.6, .2, 14), O, [0, 0, 0], [0, k * 1.57, 0]).add(shell([[-3.1, 1.25, 1.35], [-2.7, 1.38, 1.48]], 6.28, .3, 16), S);
+    if (s === 'L') { for (let i = 0; i < 5; i++) el.add(cyl(.19, .19, 1.8, 9), I, [(i - 2) * .44, -2.6, 1.55 - Math.abs(i - 2) * .14]).add(cyl(.24, .24, .3, 9), S, [(i - 2) * .44, -3.35, 1.55 - Math.abs(i - 2) * .14]); el.add(drum(1.05, 1.1, 18), V, [1.45, -1.4, 0], [0, 0, 1.57]).add(drum(.5, 1.3, 12), I, [1.45, -1.4, 0], [0, 0, 1.57]).add(hose([[1.6, -2.3, .4], [1.2, -3, .8], [.6, -3.5, .6]], .16), I); }
+    else el.add(plate(.7, 2.3, 1.3, { b: .2, tz: .7 }), V, [-1.45, -1.5, 0]).add(hose([[-1.2, -.4, -.9], [-1.5, -1.4, -1.3], [-.9, -2.6, -1.2]], .18), I); parts['el' + s] = el.build();
+    const ha = new Parts().add(plate(1.35, 1.1, 1.3, { b: .28 }), C, [0, -.1, 0]).add(plate(1.42, .6, .8, { b: .18 }), O, [0, .1, -.45]); for (let i = 0; i < 4; i++) ha.add(plate(.75, .27, .42, { b: .09 }), I, [-.2, -.55 + i * .31, .8]).add(plate(.4, .27, .5, { b: .09 }), F, [.42, -.55 + i * .31, .7]); parts['ha' + s] = ha.build();
+    const th = new Parts().add(bone('hip' + s, 1.4), F).add(drum(1.05, 1.8), I, [0, 0, 0], [0, 0, 1.57]).add(shell([[-3.5, 1.3, 1.35], [-2.2, 1.5, 1.55], [-.8, 1.35, 1.4]], 3.8, .2, 12), C); ram(th, .5, -.9, -1.25, 2.8, .2); ram(th, -.5, -.9, -1.25, 2.8, .2); parts['hip' + s] = th.build();
+    const kn = new Parts().add(bone('knee' + s, 1.4), F).add(drum(1.05, 2.1), I, [0, 0, 0], [0, 0, 1.57]).add(shell([[-3.9, 2.15, 2.3], [-3.0, 2.0, 2.15], [-1.6, 1.5, 1.6], [-.8, 1.25, 1.35]], 5.2, .22, 18), O).add(shell([[-3.75, 2.28, 2.42], [-3.3, 2.2, 2.34]], 5.2, .2, 18), S).add(shell([[-1.9, 1.5, 2.0], [-.4, 1.55, 2.0], [.5, 1.2, 1.6], [.9, .6, 1.0]], 2.0, .22, 10), S).add(drum(.4, .4, 12), Q, [0, -.3, 1.98], [1.57, 0, 0]).pair(cyl(.24, .3, 1.6, 9), V, [.6, -1.6, -1.75], [.25, 0, 0]); parts['knee' + s] = kn.build();
+    parts['foot' + s] = new Parts().add(drum(1.65, .75, 18), C, [0, -.42, 0]).add(plate(2.7, .85, 3, { b: .35, tx: .8, tz: .75 }), C, [0, -.38, 1.4]).add(plate(.8, .7, 1.5, { b: .2, tz: .6 }), S, [0, -.42, 3.0]).pair(plate(.75, .65, 1.5, { b: .2, tz: .6 }), S, [.95, -.45, 2.7], [0, .2, 0]).build();
   }
-  const rig = new Rig(parts, 1.08); Object.assign(rig, { pads, joints, eye, fire, edge });
+  const rig = new Rig(parts, 1.08, { shX: 4.2 }); Object.assign(rig, { pads, joints, eye, fire, edge });
   // furnace cleaver: broad hooked slab with a glowing edge (cutting side = -Y)
   const prof = [[-.35, .5], [.5, 1.1], [.8, 6], [1.3, 9.6], [-.2, 11.2], [-1.5, 9.4], [-1.05, 7.6], [-1.2, 2], [-.6, .9]], sl = (a, b, w) => hull([...a, ...b].flatMap(([y, z]) => [[-w, y, z], [w, y, z]]));
   const cl = new Parts().add(cyl(.28, .3, 3, 8), C, [0, 0, -.3], [1.57, 0, 0]).add(plate(1, 2.2, .5, { b: .12 }), V, [0, 0, 1]).add(sl([[.8, 1.2], [1.0, 6], [-.4, 6], [-.4, 1.2]], [], .24), '#4c4144').add(sl([[1.0, 5.8], [1.5, 9.8], [0, 11.4], [-.4, 5.8]], [], .24), '#4c4144').add(cyl(.45, .45, .6, 10), I, [0, .4, 3.2], [0, 0, 1.57]);
