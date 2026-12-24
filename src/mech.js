@@ -118,18 +118,22 @@ export function heronHand() {
   const P = new Parts(); P.add(plate(1, .95, 1.05, { b: .2 }), H.D, [0, -.1, 0]).add(plate(1.12, .62, .74, { b: .16, tz: .8 }), H.W, [0, .1, -.38]);
   for (let i = 0; i < 4; i++) P.add(plate(.62, .23, .3, { b: .06 }), H.K, [-.2, -.5 + i * .27, .64]).add(plate(.34, .23, .42, { b: .06 }), H.D, [.34, -.5 + i * .27, .55]); P.add(plate(.28, .6, .32, { b: .08 }), H.D, [-.52, .2, .5], [.5, 0, 0]); return P.build();
 }
-/** Forearm and hand for the cockpit view, from the player's own model when there is one. */
-export function viewForearm(s) { const c = custom.player; if (!c) return heronForearm(); const g = new THREE.Group(), p = c.piece('el' + s); p.scale.setScalar(3.3 / c.foreLen); g.add(p); return g; }
-export function viewHand() { const c = custom.player; if (!c) return heronHand(); const g = new THREE.Group(), p = c.piece('haR'), k = 3.3 / c.foreLen; p.scale.setScalar(k); p.position.set(...c.grip.pos).multiplyScalar(-k); g.add(p); return g; }
+/** Forearm and hand for the cockpit view, from a supplied model when there is one. */
+export function viewForearm(s, id = 'heron') { const c = id === 'heron' ? custom.player : custom.enemy; if (!c) return id === 'heron' ? heronForearm() : thresherForearm(s); const g = new THREE.Group(), p = c.piece('el' + s); p.scale.setScalar(3.3 / c.foreLen); g.add(p); return g; }
+export function viewHand(id = 'heron', s = 'R') { const c = id === 'heron' ? custom.player : custom.enemy; if (!c) return id === 'heron' ? heronHand() : thresherHand(); const g = new THREE.Group(), p = c.piece('ha' + s), k = 3.3 / c.foreLen; p.scale.setScalar(k); p.position.set(...c.grip.pos).multiplyScalar(-k); g.add(p); return g; }
+/** Which weapon the white machine holds. */
+const carry = rig => w => { rig.rifle.visible = w === 'rifle'; rig.blade.visible = w === 'saber'; };
+const exposedJoint = (x = 0) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.05, .28, 8, 18), glow('#ffcf6a', 1.8)); m.rotation.y = 1.57; m.position.x = x; m.visible = false; return m; };
 const pieces = c => Object.fromEntries(Object.keys(BASE).concat('pelvis').map(n => [n, c.piece(n)]));
 function gripGroup(rig, c) { const g = new THREE.Group(); g.position.set(...c.grip.pos); g.rotation.set(...c.grip.rot); g.scale.setScalar(c.grip.scale); rig.j.haR.add(g); return g; }
 function customPlayer(c) {
-  const rig = new Rig(pieces(c), 1, c.opts), g = gripGroup(rig, c); for (const s of 'LR') rig.j['sh' + s].add(c.piece('pad' + s));
-  g.add(rig.blade = beamBlade(), rig.rifle = rifle()); rig.shield = shield(); if (c.cfg.gameShield === false) rig.shield = new THREE.Group(); rig.shield.position.set((c.bounds.elL?.max.x ?? 1) + .4, -c.foreLen * .55, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield); return rig;
+  const rig = new Rig(pieces(c), 1, c.opts), g = gripGroup(rig, c), pads = {}, joints = {}; for (const s of 'LR') rig.j['sh' + s].add(pads[s] = c.piece('pad' + s), joints[s] = exposedJoint());
+  g.add(rig.blade = beamBlade(), rig.rifle = rifle()); rig.shield = shield(); if (c.cfg.gameShield === false) rig.shield = new THREE.Group(); rig.shield.position.set((c.bounds.elL?.max.x ?? 1) + .4, -c.foreLen * .55, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield);
+  return Object.assign(rig, { pads, joints, eye: glow('#6ff6ff'), fire: glow('#000'), edge: glow('#000'), smokeless: true, arm: carry(rig) });
 }
 function customEnemy(c) {
   const rig = new Rig(pieces(c), 1, c.opts), eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5), pads = {}, joints = {};
-  for (const s of 'LR') { const sh = rig.j['sh' + s]; sh.add(pads[s] = c.piece('pad' + s)); joints[s] = new THREE.Mesh(new THREE.TorusGeometry(1.05, .28, 8, 18), glow('#ffcf6a', 1.8)); joints[s].rotation.y = 1.57; joints[s].visible = false; sh.add(joints[s]); }
+  for (const s of 'LR') { const sh = rig.j['sh' + s]; sh.add(pads[s] = c.piece('pad' + s)); sh.add(joints[s] = exposedJoint()); }
   Object.assign(rig, { pads, joints, eye, fire, edge, smokeless: true, cleaver: cleaver(edge) }); if (c.cfg.gameWeapon !== false) gripGroup(rig, c).add(rig.cleaver); return rig;
 }
 export function makeHeron() {
@@ -155,11 +159,11 @@ export function makeHeron() {
   for (const k of [1, -1]) hd.light(hull([[.09, 1.17, 1.06], [.2, 1.12, 1.0], [.58, 1.3, .9], [.62, 1.47, .84], [.1, 1.33, 1.06], [.2, 1.2, .7], [.5, 1.35, .6]].map(([x, y, z]) => [x * k, y, z])), eye);
   const pel = new Parts().add(bone('pelvis', .95), F).add(plate(2.4, 1.1, 1.7, { b: .25 }), K, [0, .1, 0]).add(loft([[-1.75, .24, 1.0, 0, .08, .15], [-.5, .6, 1.4, 0, .16, .25], [.45, .52, 1.3, 0, .14, .15]]), W).add(loft([[-.42, .3, 1.68, 0, .1, .12], [.18, .38, 1.62, 0, .1, .12]]), R);
   pel.pair(loft([[-2.3, .5, .3, .12, .18, .08], [-1.2, .86, .32, .12, .2, .12], [.4, .74, .2, .12, .16, .08]]), W, [1.35, 0, 1.2], [-.2, .12, .06]).pair(loft([[-2.4, .2, .62, .62, .12], [-1.2, .3, .98, .98, .16], [.4, .22, .72, .72, .12]]), N, [2.25, -.05, 0], [0, 0, .2]).pair(loft([[-2.0, .6, .1, .3, .16], [.4, .74, .1, .25, .16]]), W, [.85, 0, -1.15], [.22, 0, .04]);
-  const parts = { torso: tor, pelvis: pel, head: hd, haR: heronHand(), haL: heronHand(), elR: heronForearm(), elL: heronForearm() };
+  const parts = { torso: tor, pelvis: pel, head: hd, haR: heronHand(), haL: heronHand(), elR: heronForearm(), elL: heronForearm() }, pads = {}, joints = {};
   for (const s of ['R', 'L']) {
-    const k = s === 'R' ? -1 : 1, sh = new Parts().add(bone('sh' + s, 1), F).add(drum(.8, 1.5), K, [0, 0, 0], [0, 0, 1.57]).add(loft([[-2.75, .62, .7, .7, .2], [-1.0, .72, .8, .8, .22]]), D);
-    sh.add(loft([[-1.7, 1.05, 1.35, 1.35, .35], [-.35, 1.42, 1.72, 1.72, .45], [.8, 1.36, 1.6, 1.6, .5], [1.45, .8, .95, .95, .35]]), W, [k * .55, .15, 0], [0, 0, k * .1]).add(loft([[-1.95, .22, .9, .9, .1], [-.4, .3, 1.25, 1.25, .12], [.7, .22, 1.0, 1.0, .1]]), N, [k * 1.86, .1, 0], [0, 0, k * .12]).add(plate(.2, .42, 1.5, { b: .05 }), R, [k * 2.12, -.15, 0], [0, 0, k * .12]);
-    sh.add(hull([[-.15, .2, .9], [.15, .2, .9], [0, .1, -1.3], [-.1, .9, -.6], [.1, .9, -.6], [0, 1.5, -2.6]]), R, [k * .7, 1.35, 0]); parts['sh' + s] = sh;
+    const k = s === 'R' ? -1 : 1, sh = new Parts().add(bone('sh' + s, 1), F).add(drum(.8, 1.5), K, [0, 0, 0], [0, 0, 1.57]).add(loft([[-2.75, .62, .7, .7, .2], [-1.0, .72, .8, .8, .22]]), D), pad = new Parts();
+    pad.add(loft([[-1.7, 1.05, 1.35, 1.35, .35], [-.35, 1.42, 1.72, 1.72, .45], [.8, 1.36, 1.6, 1.6, .5], [1.45, .8, .95, .95, .35]]), W, [k * .55, .15, 0], [0, 0, k * .1]).add(loft([[-1.95, .22, .9, .9, .1], [-.4, .3, 1.25, 1.25, .12], [.7, .22, 1.0, 1.0, .1]]), N, [k * 1.86, .1, 0], [0, 0, k * .12]).add(plate(.2, .42, 1.5, { b: .05 }), R, [k * 2.12, -.15, 0], [0, 0, k * .12]);
+    pad.add(hull([[-.15, .2, .9], [.15, .2, .9], [0, .1, -1.3], [-.1, .9, -.6], [.1, .9, -.6], [0, 1.5, -2.6]]), R, [k * .7, 1.35, 0]); const G = sh.build(); G.add(pads[s] = pad.build(), joints[s] = exposedJoint(k * -.2)); parts['sh' + s] = G;
     parts['hip' + s] = new Parts().add(bone('hip' + s, 1.05, thigh / 4), F).add(drum(.8, 1.4), K, [0, 0, 0], [0, 0, 1.57]).add(loft([[-4.0, .74, .85, .8, .22], [-2.6, .95, 1.1, 1.0, .3, .1], [-.7, .92, 1.0, 1.0, .28, .05], [-.2, .6, .7, .7, .2]]), W).add(loft([[-3.6, .3, 1.14, 0, .1, .06], [-1.8, .4, 1.3, 0, .12, .08]]), D);
     const kn = new Parts().add(bone('knee' + s, 1.05, shin / 3.7), F).add(drum(.78, 1.6), K, [0, 0, 0], [0, 0, 1.57]).add(drum(.42, 1.8), G, [0, 0, 0], [0, 0, 1.57]);
     kn.add(loft([[-4.75, 1.32, 1.35, 1.6, .4, .15], [-3.6, 1.24, 1.38, 1.7, .4, .25], [-1.9, 1.08, 1.32, 1.4, .34, .25], [-.6, .74, .95, .85, .25, .15]]), W).add(loft([[-4.95, 1.18, 1.2, 1.4, .36, .15], [-4.55, 1.42, 1.46, 1.7, .42, .15]]), N); // flared shin
@@ -168,14 +172,27 @@ export function makeHeron() {
   }
   for (const n in parts) if (parts[n] instanceof Parts) parts[n] = parts[n].build();
   const rig = new Rig(parts, .9, { thigh, shin }); rig.eye = eye; rig.blade = beamBlade(); rig.j.haR.add(rig.blade); rig.rifle = rifle(); rig.j.haR.add(rig.rifle);
-  rig.shield = shield(); rig.shield.position.set(1.4, -1.8, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield); return rig;
+  rig.shield = shield(); rig.shield.position.set(1.4, -1.8, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield);
+  return Object.assign(rig, { pads, joints, fire: glow('#000'), edge: glow('#000'), smokeless: true, arm: carry(rig) });
 }
 
 // ---------------------------------------------------------------- THRESHER / 鬼刈 (opponent): harvest machine armoured as a samurai
+const T = { O: '#c0222f', C: '#2b2439', I: '#181426', S: '#e0aa3a', F: '#5b5470' };
+export function thresherForearm(s) {
+  const { O, C, I, S, F } = T, k = s === 'R' ? -1 : 1;
+  const el = new Parts().add(bone('el' + s, 1.3), F).add(drum(.85, 1.8), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.0, 1.05, 1.15, 1.2, .35, .1], [-2.0, 1.36, 1.45, 1.45, .45, .15], [-.9, 1.2, 1.3, 1.25, .4, .1], [-.3, .85, .95, .95, .3]]), O).add(loft([[-3.2, 1.1, 1.2, 1.25, .35], [-2.75, 1.26, 1.36, 1.4, .4]]), S);
+  for (let i = 0; i < 3; i++) el.add(loft([[-2.4 + i * .62, .22, 1.62, 0, .06, .08], [-1.95 + i * .62, .3, 1.66, 0, .08, .1]]), C); // kote splints
+  if (s === 'L') { for (let i = 0; i < 4; i++) el.add(cyl(.2, .2, 2.1, 6), I, [(i - 1.5) * .5, -2.7, -1.6]).add(cyl(.27, .27, .3, 6), S, [(i - 1.5) * .5, -3.6, -1.6]); el.add(new THREE.CylinderGeometry(1.0, 1.0, 1.0, 6), C, [1.5, -1.4, 0], [0, 0, 1.57]).add(new THREE.CylinderGeometry(.45, .45, 1.2, 6), S, [1.5, -1.4, 0], [0, 0, 1.57]); }
+  else el.add(hull([[0, -.6, -.9], [0, -2.4, -.9], [-.25, -.6, .7], [.25, -.6, .7], [k * 1.1, .7, -.6]]), S, [k * 1.2, 0, 0]); return el.build();
+}
+export function thresherHand() {
+  const { O, I, F } = T;
+  const ha = new Parts().add(plate(1.35, 1.1, 1.3, { b: .24 }), I, [0, -.1, 0]).add(plate(1.42, .7, .8, { b: .18, tz: .8 }), O, [0, .1, -.45]); for (let i = 0; i < 4; i++) ha.add(plate(.75, .27, .42, { b: .07 }), I, [-.2, -.55 + i * .31, .8]).add(plate(.4, .27, .5, { b: .07 }), F, [.42, -.55 + i * .31, .7]); return ha.build();
+}
 export function makeThresher() {
   if (custom.enemy) return customEnemy(custom.enemy);
   const O = '#c0222f', C = '#2b2439', I = '#181426', S = '#e0aa3a', Q = '#7d1530', B = '#efe4cf', F = '#5b5470', V = '#5b3f9a';
-  const eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5), joint = glow('#ffcf6a', 1.8);
+  const eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5);
   const pel = new Parts().add(bone('pelvis', 1.3), F).add(drum(1.9, 1.5), I, [0, .1, 0]); // kusazuri: hanging tassets of lapped boards
   for (let i = 0; i < 7; i++) { const a = (i + .5) / 7 * 6.283; for (let r = 0; r < 4; r++) pel.add(shell([[-1.15 - r * .8, 2.6 + r * .32, 2.3 + r * .3], [-.2 - r * .8, 2.42 + r * .32, 2.14 + r * .3]], .74, .16, 2), r === 3 ? S : r % 2 ? C : O, [0, .3, 0], [0, a, 0]); }
   const tor = new Parts().add(bone('torso', 1.2), F).add(drum(1.6, 1.1), I, [0, 0, 0]); for (let i = 0; i < 3; i++) tor.add(loft([[.35 + i * .62, 1.72 + i * .2, 1.5 + i * .12, 1.5, .6, .1], [1.05 + i * .62, 1.6 + i * .2, 1.38 + i * .12, 1.4, .55, .1]]), i % 2 ? O : C);
@@ -200,12 +217,8 @@ export function makeThresher() {
     pad.add(loft([[.1, 1.2, 1.6, 1.6, .4], [1.0, 1.3, 1.75, 1.75, .5], [1.6, .8, 1.1, 1.1, .4]]), O, [k * .3, .2, 0]).add(plate(.5, .7, 4.5, { b: .12 }), S, [k * 1.75, 1.55, 0], [0, 0, k * .2]);
     for (let i = 0; i < 6; i++) { const X = k * (1.82 + i * .17), Y = 1.0 - i * .64; pad.add(plate(.34, .78, 4.3 + i * .08, { b: .09 }), i % 2 ? C : O, [X, Y, 0], [0, 0, k * .3]); for (const z of [-1.5, -.5, .5, 1.5]) pad.add(plate(.4, .34, .16, { b: .02 }), i === 5 ? S : B, [X + k * .03, Y, z], [0, 0, k * .3]); }
     const sg = new Parts().add(bone('sh' + s, 1.4), F).add(drum(1.0, 1.9), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-2.9, .9, 1.0, 1.0, .3], [-1.4, 1.02, 1.15, 1.15, .35]]), C); ram(sg, 0, -.4, -.95, 2.4, .17); const sh = sg.build(); pads[s] = pad.build(); sh.add(pads[s]);
-    joints[s] = new THREE.Mesh(new THREE.TorusGeometry(1.05, .28, 8, 18), joint); joints[s].rotation.y = 1.57; joints[s].position.x = k * -.3; joints[s].visible = false; sh.add(joints[s]); parts['sh' + s] = sh;
-    const el = new Parts().add(bone('el' + s, 1.3), F).add(drum(.85, 1.8), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.0, 1.05, 1.15, 1.2, .35, .1], [-2.0, 1.36, 1.45, 1.45, .45, .15], [-.9, 1.2, 1.3, 1.25, .4, .1], [-.3, .85, .95, .95, .3]]), O).add(loft([[-3.2, 1.1, 1.2, 1.25, .35], [-2.75, 1.26, 1.36, 1.4, .4]]), S);
-    for (let i = 0; i < 3; i++) el.add(loft([[-2.4 + i * .62, .22, 1.62, 0, .06, .08], [-1.95 + i * .62, .3, 1.66, 0, .08, .1]]), C); // kote splints
-    if (s === 'L') { for (let i = 0; i < 4; i++) el.add(cyl(.2, .2, 2.1, 6), I, [(i - 1.5) * .5, -2.7, -1.6]).add(cyl(.27, .27, .3, 6), S, [(i - 1.5) * .5, -3.6, -1.6]); el.add(new THREE.CylinderGeometry(1.0, 1.0, 1.0, 6), C, [1.5, -1.4, 0], [0, 0, 1.57]).add(new THREE.CylinderGeometry(.45, .45, 1.2, 6), S, [1.5, -1.4, 0], [0, 0, 1.57]); }
-    else el.add(hull([[0, -.6, -.9], [0, -2.4, -.9], [-.25, -.6, .7], [.25, -.6, .7], [k * 1.1, .7, -.6]]), S, [k * 1.2, 0, 0]); parts['el' + s] = el.build();
-    const ha = new Parts().add(plate(1.35, 1.1, 1.3, { b: .24 }), I, [0, -.1, 0]).add(plate(1.42, .7, .8, { b: .18, tz: .8 }), O, [0, .1, -.45]); for (let i = 0; i < 4; i++) ha.add(plate(.75, .27, .42, { b: .07 }), I, [-.2, -.55 + i * .31, .8]).add(plate(.4, .27, .5, { b: .07 }), F, [.42, -.55 + i * .31, .7]); parts['ha' + s] = ha.build();
+    sh.add(joints[s] = exposedJoint(k * -.3)); parts['sh' + s] = sh;
+    parts['el' + s] = thresherForearm(s); parts['ha' + s] = thresherHand();
     const th = new Parts().add(bone('hip' + s, 1.35), F).add(drum(1.0, 1.7), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.4, 1.1, 1.2, 1.15, .35], [-1.8, 1.4, 1.5, 1.4, .45, .1], [-.5, 1.2, 1.3, 1.25, .4]]), C).add(loft([[-3.0, .8, 1.45, 0, .2, .1], [-2.2, .95, 1.62, 0, .24, .14]]), O); parts['hip' + s] = th.build();
     const kn = new Parts().add(bone('knee' + s, 1.35), F).add(drum(1.0, 2.0), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.5, 1.75, 1.75, 2.0, .55, .2], [-2.4, 1.55, 1.65, 1.9, .5, .3], [-1.2, 1.25, 1.45, 1.4, .4, .25], [-.5, .95, 1.1, 1.05, .3, .1]]), O).add(loft([[-3.75, 1.62, 1.6, 1.85, .5, .2], [-3.2, 1.86, 1.88, 2.1, .58, .2]]), S);
     for (const x of [-.75, 0, .75]) kn.add(loft([[-3.1, .2, 2.1 - Math.abs(x) * .25, 0, .06, .06], [-1.3, .16, 1.85 - Math.abs(x) * .35, 0, .05, .05]]), C, [x, 0, 0]); kn.add(loft([[-1.2, .4, 1.75, 0, .14, .15], [0, .95, 1.75, 0, .3, .4], [.7, .85, 1.45, 0, .28, .35], [1.5, .3, .95, 0, .1, .15]]), S); parts['knee' + s] = kn.build();
@@ -215,7 +228,7 @@ export function makeThresher() {
   rig.cleaver = cleaver(edge); rig.j.haR.add(rig.cleaver); return rig;
 }
 // furnace-heated field sword: long curved single edge (cutting side = -Y)
-function cleaver(edge) {
+export function cleaver(edge = glow('#ff9a45', 1.4)) {
   const I = '#181426', S = '#e0aa3a', L = '#d3d8ea', V = '#7d1530', cl = new Parts(), N = 7, at = i => { const z = 1.2 + i * 1.62; return { z, y: .0105 * z * z - .1, w: .62 - i * .03 }; };
   cl.add(cyl(.27, .3, 4, 8), I, [0, 0, -.8], [1.57, 0, 0]).add(cyl(.36, .36, .4, 8), S, [0, 0, -2.8], [1.57, 0, 0]).add(new THREE.CylinderGeometry(1.0, 1.0, .22, 8), S, [0, 0, 1.1], [1.57, 0, 0]); for (let i = 0; i < 5; i++) cl.add(plate(.66, .3, .3, { b: .04 }), V, [0, 0, -2.2 + i * .62], [.78, 0, 0]);
   for (let i = 0; i < N; i++) { const a = at(i), b = at(i + 1), end = i === N - 1, seg = (hi, lo, t, u) => hull([a, end ? { ...b, y: b.y + .5, w: .1 } : b].flatMap(q => [[-t, q.y + q.w * hi, q.z], [t, q.y + q.w * hi, q.z], [-u, q.y + q.w * lo, q.z], [u, q.y + q.w * lo, q.z]])); cl.add(seg(1, .72, .17, .17), I).add(seg(.76, -.45, .15, .13), L).light(seg(-.4, -1.15, .125, .02), edge); }
@@ -224,9 +237,9 @@ function cleaver(edge) {
 
 /** Segmented arc lash following a bending curve. */
 export class Lash {
-  N = 46; tip = new THREE.Vector3(); amt = 0; t = 0;
+  N = 70; tip = new THREE.Vector3(); amt = 0; t = 0;
   constructor(scene) {
-    this.mat = new THREE.MeshBasicMaterial({ color: '#3c3a44' }); this.m = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.32, .9, 3, 8).rotateX(Math.PI / 2), this.mat, this.N); this.m.frustumCulled = false; this.m.castShadow = true; scene.add(this.m); this.m.visible = false;
+    this.mat = new THREE.MeshBasicMaterial({ color: '#3c3a44' }); this.m = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.46, .9, 3, 8).rotateX(Math.PI / 2), this.mat, this.N); this.m.frustumCulled = false; this.m.castShadow = true; scene.add(this.m); this.m.visible = false;
   }
   set(from, to, wave, live, dt) {
     this.t += dt; this.m.visible = true; const d = to.clone().sub(from), side = new THREE.Vector3(-d.z, 0, d.x).normalize(), P = [], M = new THREE.Matrix4(), o = new THREE.Object3D(), len = d.length();

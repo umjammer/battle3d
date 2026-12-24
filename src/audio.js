@@ -3,38 +3,62 @@ export class Sound {
   ctx = null; intensity = 0; step = 0; next = 0; on = true;
   start() {
     if (this.ctx) { this.ctx.resume(); return; } const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    this.out = c.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 6; this.master = c.createGain(); this.master.gain.value = .75; this.out.connect(this.master).connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.connect(this.out); this.mus = c.createGain(); this.mus.gain.value = .5; this.mus.connect(this.out);
+    this.out = c.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 6; this.master = c.createGain(); this.master.gain.value = .68; this.out.connect(this.master).connect(c.destination);
+    
+    // everything outside the machine is heard through its hull: driven hard, thick at the bottom, muffled at the top. Cabin sounds stay dry.
+    this.sfx = c.createGain(); this.sfx.gain.value = .9; const sat = c.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) cv[i] = Math.tanh((i / 512 - 1) * 1.9); sat.curve = cv; sat.oversample = '2x'; const low = c.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 110; low.gain.value = 5; this.hull = c.createBiquadFilter(); this.hull.type = 'lowpass'; this.hull.frequency.value = 18000; this.hull.Q.value = .4; this.sfx.connect(sat).connect(low).connect(this.hull).connect(this.out); this.cab = c.createGain(); this.cab.connect(this.out);
+    this.mus = c.createGain(); this.mus.gain.value = .5; this.mus.connect(this.out);
     const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = n;
-    const ir = c.createBuffer(2, c.sampleRate * 1.6, c.sampleRate); for (let k = 0; k < 2; k++) { const e = ir.getChannelData(k); for (let i = 0; i < e.length; i++) e[i] = (Math.random() * 2 - 1) * (1 - i / e.length) ** 3; } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .22; this.sfx.connect(this.rev).connect(rg).connect(this.out);
+    const ir = c.createBuffer(2, c.sampleRate * 2.6, c.sampleRate); for (let k = 0; k < 2; k++) { const e = ir.getChannelData(k); for (let i = 0; i < e.length; i++) e[i] = (Math.random() * 2 - 1) * (1 - i / e.length) ** 3.4; } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .3; this.sfx.connect(this.rev).connect(rg).connect(this.out);
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = n; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.sfx); s.start(); return { b, g }; };
     this.jetL = loop('bandpass', 420, .6); this.wind = loop('bandpass', 300, 1.2); this.wind.g.gain.value = .05;
-    this.hum = c.createOscillator(); this.hum.type = 'sawtooth'; this.hum.frequency.value = 92; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 520; this.humG = c.createGain(); this.humG.gain.value = 0; this.hum.connect(hf).connect(this.humG).connect(this.sfx); this.hum.start(); this.next = c.currentTime + .1;
+    this.hum = c.createOscillator(); this.hum.type = 'sawtooth'; this.hum.frequency.value = 92; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 520; this.humG = c.createGain(); this.humG.gain.value = 0; this.hum.connect(hf).connect(this.humG).connect(this.sfx); this.hum.start();
+    // the machine around you: engine note, turret servo, the pilot's breath
+    const eng = this.eng = c.createOscillator(), ef = c.createBiquadFilter(), am = c.createGain(), lfo = this.lfo = c.createOscillator(), ld = c.createGain(); eng.type = 'sawtooth'; eng.frequency.value = 44; ef.type = 'lowpass'; ef.frequency.value = 150; am.gain.value = .75; ld.gain.value = .25; lfo.frequency.value = 9; lfo.connect(ld).connect(am.gain); this.engG = c.createGain(); this.engG.gain.value = 0; eng.connect(ef).connect(am).connect(this.engG).connect(this.cab); eng.start(); lfo.start();
+    const sv = this.sv = c.createOscillator(), sf = c.createBiquadFilter(); sv.type = 'triangle'; sv.frequency.value = 180; sf.type = 'bandpass'; sf.frequency.value = 520; sf.Q.value = 1.4; this.svG = c.createGain(); this.svG.gain.value = 0; sv.connect(sf).connect(this.svG).connect(this.cab); sv.start(); this.br = loop('bandpass', 900, 1.1); this.br.g.disconnect(); this.br.g.connect(this.cab); this.next = c.currentTime + .1;
   }
   noise(dur, type, f0, f1, vol, q = 1, at = 0, dest) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(); s.buffer = this.nb; const b = c.createBiquadFilter(), g = c.createGain(); b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(b).connect(g).connect(dest || this.sfx); s.start(t, Math.random()); s.stop(t + dur); }
   tone(type, f0, f1, dur, vol, at = 0, dest, lp) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(12, f1), t + dur); g.gain.setValueAtTime(.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + dur); let n = o; if (lp) { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = lp; n = o.connect(b); } n.connect(g).connect(dest || this.sfx); o.start(t); o.stop(t + dur + .02); }
   loops(jet, hum, speed = 0) { if (!this.ctx) return; const t = this.ctx.currentTime; this.jetL.g.gain.setTargetAtTime(jet * .5, t, .05); this.jetL.b.frequency.setTargetAtTime(280 + jet * 420, t, .08); this.humG.gain.setTargetAtTime(hum * .085, t, .04); this.hum.frequency.setTargetAtTime(92 + Math.min(speed, 1) * 120, t, .03); }
-  stepS(v = 1) { this.tone('sine', 78, 28, .28, .7 * v); this.noise(.18, 'lowpass', 500, 90, .35 * v); this.noise(.1, 'bandpass', 1900, 900, .05 * v, 5, .05); }
-  land() { this.tone('sine', 95, 22, .5, 1); this.noise(.5, 'lowpass', 900, 70, .7); }
-  dash() { this.noise(.45, 'bandpass', 300, 2200, .6, .8); this.tone('sine', 120, 45, .3, .4); }
-  beam() { this.tone('sawtooth', 1900, 140, .38, .3, 0, 0, 3800); this.tone('square', 720, 60, .3, .16); this.noise(.4, 'bandpass', 4200, 500, .5, 1.3); this.tone('sine', 130, 34, .3, .6); }
-  vulcan() { this.noise(.06, 'bandpass', 1500, 500, .5, 1); this.tone('square', 210, 70, .05, .16); }
-  empty() { this.tone('square', 480, 430, .05, .1); }
-  ignite() { this.noise(.35, 'bandpass', 700, 5200, .35, 2); this.tone('sawtooth', 60, 240, .3, .2, 0, 0, 1500); }
-  swing(k = 1) { this.noise(.26, 'bandpass', 650 * k, 2700 * k, .6, 1.6); this.tone('sawtooth', 280 * k, 110 * k, .24, .2, 0, 0, 1400); }
-  clash() { this.tone('square', 1750, 1580, .3, .13); this.tone('sawtooth', 2660, 1900, .36, .1); this.noise(.3, 'highpass', 4600, 1800, .55); this.tone('sine', 170, 38, .28, .7); }
-  hit(k = 1) { this.tone('sine', 150, 28, .35, .9 * k); this.noise(.3, 'lowpass', 2600, 160, .8 * k); this.tone('square', 340, 90, .12, .14 * k); }
-  boom(k = 1) { this.tone('sine', 92, 18, 1.1, k); this.noise(1.2, 'lowpass', 1700, 50, k); }
-  parry() { for (const f of [1318, 1976, 2637]) this.tone('triangle', f, f * .995, .8, .16); this.clash(); }
-  glint(red) { red ? (this.tone('square', 880, 880, .09, .14), this.tone('square', 880, 880, .11, .14, .13)) : this.tone('triangle', 2100, 2600, .24, .22); }
-  lash() { this.noise(.22, 'bandpass', 900, 5800, .7, 2); this.noise(.07, 'highpass', 6000, 3000, .8, 1, .18); }
-  zap() { this.tone('sawtooth', 100 + Math.random() * 90, 60, .09, .22, 0, 0, 2600); this.noise(.07, 'highpass', 3000, 5000, .25); }
+  /** Cabin ambience. o: { on, old, turn 0..1, load 0..1, nerve 0..1, t } */
+  cabin(o) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, k = o.on ? 1 : 0; this.hull.frequency.setTargetAtTime(o.on ? (o.old ? 5200 : 7000) : 18000, t, .08); this.eng.frequency.setTargetAtTime((o.old ? 37 : 58) * (1 + .35 * o.load), t, .12); this.lfo.frequency.setTargetAtTime(o.old ? 8 + 9 * o.load : 1.5, t, .2); this.engG.gain.setTargetAtTime(k * (o.old ? .3 : .13) * (1 + o.load), t, .1);
+    this.sv.frequency.setTargetAtTime((o.old ? 130 : 210) * (1 + o.turn * 1.3), t, .05); this.svG.gain.setTargetAtTime(k * o.turn * .16, t, .04); const b = o.t * (1.5 + 2.6 * o.nerve) % 2, inn = b < .8; this.br.b.frequency.setTargetAtTime(inn ? 1500 : 750, t, .08); this.br.g.gain.setTargetAtTime(k * Math.max(0, o.nerve - .25) * .16 * (inn ? .6 : b < 1.6 ? 1 : 0), t, .09);
+  }
+  /** Sub-bass body blow under every big sound. */
+  thump(f = 60, dur = .6, vol = 1, at = 0) { this.tone('sine', f * 2.4, f * .42, dur, vol, at); this.tone('triangle', f * 1.2, f * .3, dur * 1.3, vol * .55, at + .012, 0, 220); }
+  /** Struck armour: inharmonic partials that ring and die at different speeds. */
+  clang(f = 180, vol = .3, dur = .9, at = 0) { [1, 1.52, 2.31, 3.17, 4.43].forEach((k, i) => this.tone(i % 2 ? 'triangle' : 'square', f * k, f * k * .985, dur / (1 + i * .45), vol / (1 + i * .7), at, 0, 2600)); }
+  stepS(v = 1) { v *= .62; this.thump(44, .42, .95 * v); this.noise(.3, 'lowpass', 420, 60, .5 * v); this.clang(92, .1 * v, .35, .02); this.noise(.16, 'bandpass', 1500, 500, .06 * v, 4, .1); }
+  land(v = 1) { this.thump(46, 1, 1.1 * v); this.noise(.9, 'lowpass', 800, 45, .85 * v); this.clang(74, .22 * v, .8, .03); this.noise(.5, 'bandpass', 900, 260, .14 * v, 2, .18); }
+  dash() { this.thump(52, .5, .7); this.noise(.75, 'bandpass', 220, 1500, .75, .7); this.noise(.9, 'lowpass', 500, 80, .5); }
+  burst(v = 1) { this.thump(50, .4, .5 * v); this.noise(.5, 'bandpass', 260, 1300, .6 * v, .7); }
+  charge(d) { this.tone('sawtooth', 90, 520, d, .2, 0, 0, 1100); this.tone('sine', 180, 1040, d, .1); this.noise(d, 'bandpass', 400, 2400, .16, 3); }
+  /** The rifle: breech crack, a body of torn air, a sub-bass blow, the echo off the mesas, then the bolt cycling. */
+  beam(v = 1) {
+    this.noise(.05, 'highpass', 2500, 1800, .9 * v); this.thump(48, 1.15, 1.25 * v); this.tone('sawtooth', 900, 48, .6, .5 * v, 0, 0, 1900); this.tone('square', 310, 30, .75, .34 * v, 0, 0, 700); this.noise(.75, 'bandpass', 2300, 160, .95 * v, .8); this.noise(1.7, 'lowpass', 1100, 38, .9 * v, .7, .02);
+    this.noise(1.1, 'lowpass', 520, 60, .3 * v, .7, .42); this.thump(38, .8, .28 * v, .43); if (v >= 1) { this.clang(150, .12, .25, .5); this.noise(.1, 'bandpass', 900, 500, .35, 3, .5); this.noise(.32, 'highpass', 3200, 1800, .1, 1, .56); this.clang(210, .1, .2, .74); }
+  }
+  gun(v = 1) { this.noise(.09, 'bandpass', 1000, 240, .75 * v, .8); this.thump(74, .11, .5 * v); this.tone('square', 170, 50, .07, .2 * v, 0, 0, 1300); }
+  empty() { this.clang(300, .12, .12); this.noise(.04, 'bandpass', 1800, 900, .25, 3); }
+  ignite() { this.noise(.5, 'bandpass', 400, 3200, .4, 1.5); this.tone('sawtooth', 42, 165, .45, .34, 0, 0, 900); this.thump(50, .35, .45); }
+  swing(k = 1) { this.noise(.42, 'bandpass', 330 * k, 1500 * k, .85, 1.1); this.tone('sawtooth', 165 * k, 52 * k, .4, .34, 0, 0, 800); this.thump(40 * k, .4, .45, .05); }
+  clash() { this.clang(205, .42, 1.3); this.clang(118, .3, .8, .01); this.noise(.4, 'highpass', 3600, 1400, .5); this.noise(.5, 'lowpass', 1500, 90, .6); this.thump(56, .6, 1); }
+  hit(k = 1) { this.thump(50, .75, 1.15 * k); this.noise(.55, 'lowpass', 1900, 80, 1 * k); this.clang(108, .32 * k, .7); this.noise(.3, 'bandpass', 1300, 380, .3 * k, 2, .07); }
+  boom(k = 1) { this.thump(38, 1.7, 1.2 * k); this.noise(2.1, 'lowpass', 1300, 32, 1.1 * k); this.noise(.12, 'bandpass', 1900, 600, .5 * k); this.noise(1.5, 'lowpass', 380, 40, .45 * k, 1, .3); }
+  parry() { for (const f of [659, 988, 1318, 1976]) this.tone('triangle', f, f * .995, 1.1, .15); this.clash(); }
+  reflex() { this.tone('square', 990, 990, .06, .1, 0, this.cab); this.tone('square', 1320, 1320, .1, .1, .07, this.cab); this.noise(.22, 'bandpass', 500, 1600, .5, 2); this.clang(140, .25, .4, .05); }
+  glint(red) { red ? (this.tone('square', 880, 880, .09, .14, 0, this.cab), this.tone('square', 880, 880, .11, .14, .13, this.cab)) : this.tone('triangle', 2100, 2600, .24, .22); }
+  lash() { this.noise(.36, 'bandpass', 500, 4600, .85, 1.5); this.noise(.09, 'highpass', 4200, 1800, 1, 1, .24); this.thump(70, .4, .8, .24); this.tone('sawtooth', 62, 110, .5, .3, 0, 0, 900); }
+  zap() { this.tone('sawtooth', 58 + Math.random() * 60, 38, .16, .36, 0, 0, 1500); this.noise(.1, 'highpass', 2600, 4200, .24); }
   /** Garbled radio murmur under a subtitle. */
-  radio(who, len) { if (!this.ctx) return; const b = { ops: 420, pilot: 250, rival: 330 }[who]; if (!b) return; this.noise(.05, 'bandpass', 2600, 1800, .12, 3); for (let i = 0; i < Math.min(26, len / 2.6); i++) if (Math.random() < .84) { const f = b * (.8 + Math.random() * .5); this.tone('sawtooth', f, f * (.85 + Math.random() * .3), .07, .045, .06 + i * .092, 0, 900 + Math.random() * 1300); } }
-  heart() { this.tone('sine', 62, 34, .16, .6); this.tone('sine', 54, 30, .18, .42, .2); }
-  alarm() { this.tone('square', 740, 740, .11, .09); this.tone('square', 587, 587, .13, .09, .14); }
-  blip(f = 900) { this.tone('triangle', f, f * 1.1, .07, .13); }
-  sever() { this.tone('sawtooth', 3200, 45, 1.4, .3, 0, 0, 5200); this.noise(1.6, 'bandpass', 6500, 150, .9, 1); this.tone('sine', 72, 15, 1.9, 1, .04); }
+  radio(who, len) { if (!this.ctx) return; const b = { ops: 420, pilot: 250, rival: 330 }[who]; if (!b) return; this.noise(.05, 'bandpass', 2600, 1800, .12, 3, 0, this.cab); for (let i = 0; i < Math.min(26, len / 2.6); i++) if (Math.random() < .84) { const f = b * (.8 + Math.random() * .5); this.tone('sawtooth', f, f * (.85 + Math.random() * .3), .07, .045, .06 + i * .092, this.cab, 900 + Math.random() * 1300); } }
+  heart() { this.tone('sine', 62, 34, .16, .7, 0, this.cab); this.tone('sine', 54, 30, .18, .5, .2, this.cab); }
+  /** Systems coming up one after another behind the panels. */
+  boot(old) { if (old) { this.noise(.3, 'bandpass', 700, 300, .5, 2); for (let i = 0; i < 7; i++) this.thump(40 + i * 3, .22, .35 + i * .07, .3 + 1.5 * (1 - (1 - i / 7) ** 1.6)); this.noise(1.6, 'lowpass', 200, 900, .6, 1, 1.5); } else { this.tone('sine', 60, 420, 1.9, .16, 0, this.cab); this.tone('triangle', 120, 1260, 1.9, .05, 0, this.cab); for (const [i, t] of [.25, .55, .8, 1.3].entries()) this.tone('triangle', 780 + i * 180, 780 + i * 180, .08, .13, t, this.cab); } this.clang(120, .2, .5, 1.9); this.thump(46, .7, .8, 1.9); }
+  alarm() { this.tone('square', 740, 740, .11, .11, 0, this.cab); this.tone('square', 587, 587, .13, .11, .14, this.cab); }
+  blip(f = 900) { this.tone('triangle', f, f * 1.1, .07, .13, 0, this.cab); }
+  sever() { this.tone('sawtooth', 3200, 45, 1.4, .3, 0, 0, 5200); this.noise(1.6, 'bandpass', 6500, 150, .9, 1); this.thump(42, 2.2, 1.3, .03); this.clang(96, .4, 1.8, .02); }
   supply() { [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, .22, .16, i * .07)); }
   // -------- score: D-phrygian-ish 7+9 ostinato, layers fade in with intensity
   music() {

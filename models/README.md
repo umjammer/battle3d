@@ -5,8 +5,8 @@ this folder except this file.
 
 | File | Replaces |
 |---|---|
-| `player.glb`, optional `player.json` | the machine you pilot (its forearms also appear in the cockpit view) |
-| `enemy.glb`, optional `enemy.json` | the opponent |
+| `player.glb`, optional `player.json` | the Heron (its forearms also appear in the cockpit view) |
+| `enemy.glb`, optional `enemy.json` | the Thresher (likewise) |
 
 Check a model at `http://localhost:8123/viewer.html?who=player` (or `who=enemy`): it lists every part name, the joint each
 was matched to, any problems, and lets you try all the poses.
