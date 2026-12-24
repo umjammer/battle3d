@@ -22,7 +22,7 @@ export class Enemy {
   get fwd() { return V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   go(s, dur = 1) { this.state = s; this.t = 0; this.dur = dur; this.fired = 0; this.done = false; }
   get rage() { return this.exposed ? 1 : 0; }
-  attack(n) { this.move = MOVES[n]; this.mname = n; this.go('wind', this.move.wind * this.g.diff.wind * (this.rage ? .88 : 1)); this.g.snd.glint(this.move.red); this.glintT = .4; this.glintRed = this.move.red; }
+  attack(n) { this.move = MOVES[n]; this.mname = n; this.go('wind', this.move.wind * this.g.diff.wind * (this.rage ? .88 : 1)); this.g.snd.glint(this.move.red); this.glintT = .4; this.glintRed = this.move.red; const q = () => this.rig.world('haR', [0, 0, 11]); this.g.fx.star(q(), this.move.red ? 20 : 13, this.move.red ? '#ff4040' : '#ffffff', .4, q); }
   decide(dist) {
     const g = this.g, R = this.rage, a = g.diff.aggr + R * .35; this.strafe = Math.random() < .5 ? -1 : 1;
     if (dist < 32) { const c = pick([['slashA', 3], ['slashB', 1.4], ['heavy', 1.1 + R * .5], ['guard', 1.6 - R * .5], ['back', .9]]); c === 'guard' ? this.go('guard', rand(.6, 1.2)) : c === 'back' ? this.go('back', .45) : this.attack(c); }
@@ -78,7 +78,7 @@ export class Enemy {
   flinch(d) { if (this.g.time < (this.poise || 0)) return false; this.poise = this.g.time + d + 2.4 / this.g.diff.aggr; return true; }
   /** Leaves a mark where the hit landed and throws plate loose as the armour wears down. */
   wound(kind, from, to, was, angle) {
-    const g = this.g, at = this.scars.add(kind, from, to, angle) || this.scars.add(kind, from, this.center(), angle), out = g.player.pos.clone().sub(this.pos).setY(0).normalize(), c = ['#8e2f35', '#b9a48c', '#3a3336']; if (!at) return;
+    const g = this.g, at = this.scars.add(kind, from, to, angle) || this.scars.add(kind, from, this.center(), angle), out = g.player.pos.clone().sub(this.pos).setY(0).normalize(), c = ['#c0222f', '#e0aa3a', '#2b2439']; if (!at) return;
     for (const k of [.75, .5, .25]) if (was > 2200 * k && this.hp <= 2200 * k) { shed(g.fx, at, out, c, 6); g.fx.boom(at, .6); g.snd.boom(.5); g.stop = Math.max(g.stop, .06); if (k === .5) g.story.on('worn'); return; } if (Math.random() < .5) shed(g.fx, at, out, c, 1);
   }
   lashCut() { const g = this.g; g.story.on('cut'); this.lash.hide(); g.fx.sparks(g.player.eye.addScaledVector(g.player.aim, 11), 30, 50, ARC); g.snd.clash(); g.impact(.06, .4); this.go('hurt', 1); this.addBal(24); }

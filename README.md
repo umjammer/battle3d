@@ -1,7 +1,7 @@
 # RUSTWAKE
 
-A cel-shaded, cockpit-view mech duel in an open desert basin. You pilot the *Heron*; the furnace-driven
-*Thresher* is waiting. Break its balance, get in close, and take its arm.
+A cockpit-view mech duel in the style of Japanese robot animation. You pilot the *Heron* (白鷺), a white crane of a
+machine; the furnace-driven, samurai-armoured *Thresher* (鬼刈) is waiting. Break its balance, get in close, and take its arm.
 
 Machine designs, names, armour, weapons, textures, sound and music are original and generated in code. The inner
 mechanical frame under the armour is adapted from the CC0 model in `assets/CREDITS.md`.
@@ -41,6 +41,14 @@ Press any button on the DualShock 4 (USB or Bluetooth) once so that the browser 
 - Caught by the arc lash: slash to cut it. Blades crossed: mash slash.
 - The shield cracks, then loses pieces, as it wears out. Supply crates mend it.
 - Teal beacons mark one-use supply crates (ammunition, shield, repairs).
+
+## Animation style
+
+- Poses are held drawings: 12 a second, 24 for strikes, with a fast snap, a small overshoot and a trembling wind-up
+  (`Rig` in `src/mech.js`). The camera and the ground movement stay smooth.
+- Two-tone shading with cool shadows and clean panel lines (`src/toon.js`).
+- Impact frames, concentration lines and the painted freeze frame on the results screen are in `FINAL` in `src/main.js`.
+- Cut-ins, kanji title cards and the radio window are in `src/hud.js`; the rival's portrait is in `src/portrait.js`.
 
 ## Using your own models
 

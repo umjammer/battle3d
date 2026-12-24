@@ -3,3 +3,4 @@ node_modules/
 /SESSION.md
 models/*
 !models/README.md
+/tmp/

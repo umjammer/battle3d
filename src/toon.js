@@ -1,16 +1,16 @@
-// Cel-shading toolkit: stepped lighting, painted armour texture, ink outlines, convex armour plates.
+// Cel-shading toolkit: two-tone anime lighting, clean panel lines, ink outlines, convex armour plates.
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './util.js';
 
-export const FOG = { color: new THREE.Color('#e9c9a4'), near: 350, far: 1900 };
+export const FOG = { color: new THREE.Color('#bfe0f2'), near: 260, far: 2100 };
 
 function ramp(steps) {
   const t = new THREE.DataTexture(new Uint8Array(steps), steps.length, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
-const RAMP = ramp([0, 0, 0, 0, 0, 120, 235, 255]);
+const RAMP = ramp([0, 0, 0, 0, 0, 255, 255, 255]);
 
 export function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -20,46 +20,41 @@ export function canvasTex(w, h, draw, srgb = true) {
 
 export const armourTex = canvasTex(1024, 1024, (g, W) => {
   const r = rng(77);
-  g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, W, W);
-  for (let i = 0; i < 260; i++) { // gouache-like strokes
-    g.globalAlpha = .05 + r() * .06; g.fillStyle = r() < .5 ? '#fff' : '#8f8a96';
-    g.save(); g.translate(r() * W, r() * W); g.rotate(-.5 + r() * .25); g.fillRect(-120, -8, 60 + r() * 220, 4 + r() * 26); g.restore();
-  }
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); const LINE = '#8d8fb0';
   g.globalAlpha = 1; g.lineCap = 'round';
   const split = (x, y, w, h, d) => {
     if (d === 0 || (d < 3 && r() < .25)) {
-      if (r() < .3) { g.fillStyle = `rgba(60,55,75,${.05 + r() * .1})`; g.fillRect(x, y, w, h); }
-      if (r() < .45) { g.fillStyle = '#4a4552'; for (const [a, b] of [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]]) { g.beginPath(); g.arc(x + a, y + b, 4, 0, 7); g.fill(); } }
-      if (r() < .18) { g.fillStyle = '#4a4552'; for (let i = 0; i < 4; i++) g.fillRect(x + w * .3, y + h * .35 + i * 13, w * .4, 6); }
+      if (r() < .16) { g.fillStyle = 'rgba(80,84,140,.1)'; g.fillRect(x, y, w, h); }
+      if (r() < .3) { g.fillStyle = '#e0483a'; g.beginPath(); g.moveTo(x + 16, y + 30); g.lineTo(x + 25, y + 14); g.lineTo(x + 34, y + 30); g.fill(); g.fillStyle = LINE; for (let i = 0; i < 3; i++) g.fillRect(x + 40, y + 15 + i * 6, 26 - i * 6, 2.5); } // tiny caution marks
+      if (r() < .14) { g.fillStyle = LINE; for (let i = 0; i < 3; i++) g.fillRect(x + w * .3, y + h * .4 + i * 14, w * .4, 5); }
       return;
     }
-    g.strokeStyle = '#4a4552'; g.lineWidth = 5; g.beginPath();
+    g.strokeStyle = LINE; g.lineWidth = 4; g.beginPath();
     if (w > h) { const k = w * (.35 + r() * .3); g.moveTo(x + k, y); g.lineTo(x + k, y + h); g.stroke(); split(x, y, k, h, d - 1); split(x + k, y, w - k, h, d - 1); }
     else { const k = h * (.35 + r() * .3); g.moveTo(x, y + k); g.lineTo(x + w, y + k); g.stroke(); split(x, y, w, k, d - 1); split(x, y + k, w, h - k, d - 1); }
   };
-  split(0, 0, W, W, 5);
-  for (let i = 0; i < 90; i++) { // chipped paint
-    g.strokeStyle = r() < .6 ? 'rgba(75,66,72,.6)' : 'rgba(255,255,255,.9)'; g.lineWidth = 1 + r() * 3;
-    const x = r() * W, y = r() * W; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 40 - 10, y + r() * 26); g.stroke();
-  }
+  split(0, 0, W, W, 4);
 });
 
-export function toonMat(o = {}, rim = .35, rimColor = '#ffe2b8') {
+export function toonMat(o = {}, rim = .22, rimColor = '#cfe6ff', gloss = 0) {
   const m = new THREE.MeshToonMaterial({ gradientMap: RAMP, vertexColors: true, ...o });
-  if (rim) m.onBeforeCompile = s => {
+  if (rim || gloss) m.onBeforeCompile = s => {
     s.uniforms.uRim = { value: new THREE.Color(rimColor).multiplyScalar(rim) };
     s.fragmentShader = 'uniform vec3 uRim;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
       `float rimv = 1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.);
        outgoingLight += uRim * smoothstep(.66, .7, rimv) * (.3 + diffuseColor.rgb);
+       #if NUM_DIR_LIGHTS > 0
+       outgoingLight += ${gloss.toFixed(2)} * (.25 + diffuseColor.rgb) * step(.955, dot(normal, normalize(directionalLights[0].direction + normalize(vViewPosition))));
+       #endif
        #include <opaque_fragment>`);
   };
   return m;
 }
-export const armour = toonMat({ map: armourTex });
+export const armour = toonMat({ map: armourTex }, .22, '#cfe6ff', .14);
 export const ghostMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export const glow = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false });
 
-export const outlineMat = (width = 1, color = '#1d1520') => new THREE.ShaderMaterial({
+export const outlineMat = (width = .8, color = '#17142e') => new THREE.ShaderMaterial({
   side: THREE.BackSide,
   uniforms: { uW: { value: width }, uC: { value: new THREE.Color(color) }, uF: { value: FOG.color }, uN: { value: FOG.near }, uR: { value: FOG.far } },
   vertexShader: `attribute vec3 sn; uniform float uW; varying float vD;
