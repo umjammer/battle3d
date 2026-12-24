@@ -1,4 +1,4 @@
-// Hand-drawn style effects: flat smoke and fireballs, lens stars, solid slash crescents, sparks, beams, bullets, rings, blade trails, loose debris.
+// Effects drawn as cels: two-tone smoke and fireballs, lens stars, solid slash smears, sparks, beams, bullets, rings, blade trails, loose debris.
 import * as THREE from 'three';
 import { rand, clamp } from './util.js';
 
@@ -18,7 +18,7 @@ class Particles {
         void main(){ ${additive ? `float r=length(u); float a=smoothstep(1.,0.,r); a=a*a*2.; gl_FragColor=vec4(c*a*k.y,a*k.y);`
           : `float a=atan(u.y,u.x), r=length(u); float lob=.84+.1*abs(sin(a*3.+seed*40.)); if(r>lob) discard;
              float dn=n(u*2.6+seed*50.)*.7+n(u*6.+seed*20.)*.3; if(dn<k.x*1.15-.12) discard;
-             float l=dot(u,vec2(-.55,.8)); float t=step(-.2,l+(dn-.5)*.25); vec3 col=mix(c*vec3(.66,.6,.8),c,t); col=mix(col,c*1.14,step(.45,l)); if(r>lob-.05) col=c*vec3(.42,.32,.5); gl_FragColor=vec4(col,1.);`} }` });
+             float l=dot(u,vec2(-.55,.8)); float t=step(-.2,l+(dn-.5)*.25); vec3 col=mix(c*vec3(.70,.68,.84),c,t); col=mix(col,c*vec3(1.1,1.08,1.02),step(.42,l+(dn-.5)*.2)); gl_FragColor=vec4(col,1.);`} }` });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 5 : 1; scene.add(this.mesh);
   }
   spawn(p, v, size, life, color, o = {}) { if (this.list.length >= this.max) this.list.shift(); this.list.push({ x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, size, grow: o.grow ?? 0, life, t: 0, c: color, drag: o.drag ?? 1, g: o.g ?? 0, seed: Math.random(), delay: o.delay || 0 }); }
@@ -30,7 +30,7 @@ class Particles {
   }
 }
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
-const SAND = C('#f4e2bd'), SMOKE = C('#8b82a8'), FIRE = [C('#fffbe0', 1.02), C('#ffd23c', 1.05), C('#ff7a26'), C('#e23a3a')], SPARK = C('#ffd070', 2.2), ARC = C('#b89aff', 2.4);
+const SAND = C('#f4e2bd'), SMOKE = C('#8d8b98'), FIRE = [C('#fffbe0', 1.02), C('#ffd23c', 1.05), C('#ff7a26'), C('#e23a3a')], SPARK = C('#ffd070', 2.2), ARC = C('#b89aff', 2.4);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Trail {

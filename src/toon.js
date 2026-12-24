@@ -1,4 +1,5 @@
-// Cel-shading toolkit: two-tone anime lighting, clean panel lines, ink outlines, convex armour plates.
+// Two kinds of picture, as in cel animation: moving things are cels (flat paint, hard shadow shapes, thin coloured line),
+// everything that stays still is a painted background (soft light, brushwork, no lines at all).
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,30 +24,51 @@ export const armourTex = canvasTex(1024, 1024, (g, W) => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); const LINE = '#8d8fb0';
   g.globalAlpha = 1; g.lineCap = 'round';
   const split = (x, y, w, h, d) => {
-    if (d === 0 || (d < 3 && r() < .25)) {
-      if (r() < .16) { g.fillStyle = 'rgba(80,84,140,.1)'; g.fillRect(x, y, w, h); }
-      if (r() < .3) { g.fillStyle = '#e0483a'; g.beginPath(); g.moveTo(x + 16, y + 30); g.lineTo(x + 25, y + 14); g.lineTo(x + 34, y + 30); g.fill(); g.fillStyle = LINE; for (let i = 0; i < 3; i++) g.fillRect(x + 40, y + 15 + i * 6, 26 - i * 6, 2.5); } // tiny caution marks
-      if (r() < .14) { g.fillStyle = LINE; for (let i = 0; i < 3; i++) g.fillRect(x + w * .3, y + h * .4 + i * 14, w * .4, 5); }
-      return;
-    }
-    g.strokeStyle = LINE; g.lineWidth = 4; g.beginPath();
+    if (d === 0 || (d < 2 && r() < .4)) return;
+    g.strokeStyle = LINE; g.lineWidth = 2.6; g.beginPath();
     if (w > h) { const k = w * (.35 + r() * .3); g.moveTo(x + k, y); g.lineTo(x + k, y + h); g.stroke(); split(x, y, k, h, d - 1); split(x + k, y, w - k, h, d - 1); }
     else { const k = h * (.35 + r() * .3); g.moveTo(x, y + k); g.lineTo(x + w, y + k); g.stroke(); split(x, y, w, k, d - 1); split(x, y + k, w, h - k, d - 1); }
   };
-  split(0, 0, W, W, 4);
+  split(0, 0, W, W, 3);
 });
 
 export function toonMat(o = {}, rim = .22, rimColor = '#cfe6ff', gloss = 0) {
   const m = new THREE.MeshToonMaterial({ gradientMap: RAMP, vertexColors: true, ...o });
-  if (rim || gloss) m.onBeforeCompile = s => {
+  m.onBeforeCompile = s => {
     s.uniforms.uRim = { value: new THREE.Color(rimColor).multiplyScalar(rim) };
     s.fragmentShader = 'uniform vec3 uRim;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
       `float rimv = 1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.);
        outgoingLight += uRim * smoothstep(.66, .7, rimv) * (.3 + diffuseColor.rgb);
        #if NUM_DIR_LIGHTS > 0
+       { float nl = dot(normal, directionalLights[0].direction); outgoingLight *= mix(vec3(1.), vec3(.74,.70,.84), step(nl, -.38)); } // second shadow tone
        outgoingLight += ${gloss.toFixed(2)} * (.25 + diffuseColor.rgb) * step(.955, dot(normal, normalize(directionalLights[0].direction + normalize(vViewPosition))));
        #endif
        #include <opaque_fragment>`);
+  };
+  return m;
+}
+/** Poster-colour background paint: soft light broken up by brush strokes, violet-blue shade, warm bounce. No lines. */
+export function paintMat(o = {}, { rough = 1 } = {}) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
+  m.onBeforeCompile = s => {
+    s.vertexShader = 'varying vec3 vWP, vWN;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 q = vec4(transformed, 1.); vec3 n = objectNormal;
+      #ifdef USE_INSTANCING
+        q = instanceMatrix * q; n = mat3(instanceMatrix) * n;
+      #endif
+      vWP = (modelMatrix * q).xyz; vWN = normalize(mat3(modelMatrix) * n); }`);
+    s.fragmentShader = `varying vec3 vWP, vWN;
+      float ph(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      float pn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y); }
+      float stroke(vec2 p){ p+=(pn(p*.35)-.5)*1.6; return pn(p)*.6+pn(p*vec2(2.3,3.1)+7.)*.4; }\n` + s.fragmentShader.replace('#include <opaque_fragment>', `
+      { vec3 base = diffuseColor.rgb; float up = smoothstep(.45,.85,vWN.y), far = clamp(length(vViewPosition)/420.,0.,1.);
+        float a = vWP.x*.8+vWP.z*.6, wall = mix(stroke(vec2(a*.42,vWP.y*.11)),stroke(vec2(a*.11,vWP.y*.035)+31.),far), flat_ = mix(stroke(vec2(vWP.x*.05+vWP.z*.02,vWP.z*.21)),stroke(vec2(vWP.x*.012,vWP.z*.05)+13.),far), b = mix(wall,flat_,up);
+        float k = dot(reflectedLight.directDiffuse,vec3(.333))/max(dot(base,vec3(.333)),.02)/.7, r = ${rough.toFixed(2)};
+        float lit = smoothstep(.10,.66,k+(b-.5)*.5*r*smoothstep(0.,.12,k));
+        vec3 shade = vec3(.47,.49,.76)*mix(vec3(1.10,.98,.88),vec3(.92,.99,1.12),up), light = vec3(1.08,1.03,.93);
+        vec3 q = base*mix(shade,light,lit); q *= 1.+(b-.5)*.26*r; q = mix(q,q*vec3(1.05,.97,.92),smoothstep(.55,.7,b)*r*.8);
+        outgoingLight = q; }
+      #include <opaque_fragment>`);
   };
   return m;
 }
@@ -54,14 +76,15 @@ export const armour = toonMat({ map: armourTex }, .22, '#cfe6ff', .14);
 export const ghostMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export const glow = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false });
 
-export const outlineMat = (width = .8, color = '#17142e') => new THREE.ShaderMaterial({
+/** Thin line whose colour comes from the paint next to it. */
+export const outlineMat = (width = .5, color = '#1d1a30') => new THREE.ShaderMaterial({
   side: THREE.BackSide,
   uniforms: { uW: { value: width }, uC: { value: new THREE.Color(color) }, uF: { value: FOG.color }, uN: { value: FOG.near }, uR: { value: FOG.far } },
-  vertexShader: `attribute vec3 sn; uniform float uW; varying float vD;
-    void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vD=-mv.z;
+  vertexShader: `attribute vec3 sn, color; uniform float uW; varying float vD; varying vec3 vC;
+    void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vD=-mv.z; vC=color;
       mv.xyz += normalize(normalMatrix*sn)*uW*clamp(vD*.0019,.022,.9); gl_Position = projectionMatrix*mv; }`,
-  fragmentShader: `uniform vec3 uC,uF; uniform float uN,uR; varying float vD;
-    void main(){ gl_FragColor = vec4(mix(uC,uF,smoothstep(uN,uR,vD)),1.); }`
+  fragmentShader: `uniform vec3 uC,uF; uniform float uN,uR; varying float vD; varying vec3 vC;
+    void main(){ gl_FragColor = vec4(mix(mix(uC,vC*vC*vec3(.30,.20,.26),.62),uF,smoothstep(uN,uR,vD)),1.); }`
 });
 export const ink = outlineMat();
 

@@ -101,7 +101,7 @@ export function shield() { // asymmetric kite of separate slabs, so that it can 
 export const shieldStage = k => k <= 0 ? 4 : k < .2 ? 3 : k < .45 ? 2 : k < .72 ? 1 : 0;
 export function setShield(g, stage) { const u = g.userData; if (!u.chunks) return; u.cracks.visible = stage > 0 && stage < 4; for (const c of u.chunks) c.visible = stage < c.userData.lostAt; }
 
-// ---------------------------------------------------------------- HERON / 白鷺 (player): white, night blue and a vermilion crown, like a crane
+// ---------------------------------------------------------------- HERON (player): white, night blue and red
 const H = { W: '#f6f7fd', N: '#26305e', R: '#e8402c', G: '#f7b91c', D: '#434a70', K: '#1c1f38', M: '#8d96b8', F: '#5a628a' };
 /** Hydraulic ram: dark sleeve with a bright rod, running down -Y. */
 const ram = (P, x, y, z, h, r = .16, tilt = 0) => P.add(cyl(r, r, h * .55, 8), H.K, [x, y - h * .27, z], [tilt, 0, 0]).add(cyl(r * .55, r * .55, h * .5, 8), '#d5daea', [x, y - h * .72, z - Math.sin(tilt) * h * .45], [tilt, 0, 0]);
@@ -146,14 +146,14 @@ export function makeHeron() {
     .add(loft([[4.7, 1.5, 1.6, 1.3, .4, .5], [5.6, 1.15, 1.0, 1.15, .35, .25]]), N); // collar
   for (const k of [1, -1]) { tor.add(loft([[-.62, .72, .62, .7, .2], [.55, .92, .74, .7, .22]]), N, [k * 1.62, 3.85, 1.5], [-.12, k * .28, 0]); for (let i = 0; i < 3; i++) tor.add(plate(1.12 + i * .1, .13, .2, { b: .03 }), G, [k * 1.76, 3.52 + i * .31, 2.2 - i * .02], [0, k * .28, 0]); }
   tor.light(new THREE.OctahedronGeometry(.34).scale(1, 1.25, .5), gem, [0, 4.0, 2.5]).pair(loft([[-.8, .55, .9, .9, .2], [.8, .7, 1.0, 1.0, .25]]), D, [2.7, 4.45, 0], [0, 0, -.1]);
-  // folded wing binders: the crane's flight feathers
+  // folded wing binders
   const feather = (l, w) => fin([[0, .7], [w, .1], [w * .82, -l * .68], [0, -l], [-w * .62, -l * .62], [-w * .8, .1]], .17), tip = (l, w) => fin([[w * .84, -l * .66], [0, -l * 1.03], [-w * .66, -l * .6]], .22, .8);
   tor.add(loft([[2.1, 1.0, 0, 1.0, .3], [3.6, 1.5, 0, 1.5, .4], [5.1, 1.2, 0, 1.1, .35]]), N, [0, 0, -1.5]);
   for (const [a, l, w, z] of [[2.55, 6.4, .8, 0], [1.05, 5.4, .72, -.25], [.6, 6.6, .74, -.5], [.2, 5.8, .66, -.75]]) both(both(tor, feather(l, w), W, [1.45, 4.5, -2.5 + z], [.1, 0, a]), tip(l, w), N, [1.45, 4.5, -2.5 + z], [.1, 0, a]);
   tor.pair(drum(.62, .9), R, [1.45, 4.5, -2.75], [1.57, 0, 0]).pair(bell(.55, .85, 1.5), M, [.78, 2.7, -2.6], [.45, 0, 0]).light(new THREE.SphereGeometry(.4, 10, 8), jet, [.78, 1.7, -3.0]).light(new THREE.SphereGeometry(.4, 10, 8), jet, [-.78, 1.7, -3.0]);
   const hd = new Parts().add(cyl(.42, .52, .9, 8), K, [0, 0, -.05]);
   hd.add(loft([[.62, .6, .35, .75, .22], [1.15, .86, .72, .95, .3], [1.8, .86, .78, 1.0, .34, .1], [2.35, .48, .38, .66, .24, .08]]), W).add(loft([[.3, .22, .98, 0, .08, .16], [.72, .46, .96, 0, .14, .2], [1.12, .54, .86, 0, .12, .14]]), '#cdd3e8').add(loft([[.1, .1, 1.0, 0, .04, .3], [.5, .3, 1.02, 0, .08, .34], [.86, .12, .98, 0, .04, .28]]), W);
-  hd.add(loft([[1.08, .64, .88, 0, .2, .14], [1.52, .68, .9, 0, .2, .14]]), K).add(loft([[1.46, .74, .98, 0, .24, .26], [1.72, .74, .92, 0, .24, .2]]), W).add(loft([[1.62, .17, 1.15, 0, .05, .1], [2.35, .24, .9, 0, .07, .12], [2.62, .1, .55, 0, .03, .05]]), R); // vermilion crown
+  hd.add(loft([[1.08, .64, .88, 0, .2, .14], [1.52, .68, .9, 0, .2, .14]]), K).add(loft([[1.46, .74, .98, 0, .24, .26], [1.72, .74, .92, 0, .24, .2]]), W).add(loft([[1.62, .17, 1.15, 0, .05, .1], [2.35, .24, .9, 0, .07, .12], [2.62, .1, .55, 0, .03, .05]]), R); // red centre block
   hd.add(hull([[0, 2.2, .7], [.16, 2.25, .2], [-.16, 2.25, .2], [0, 3.0, .1], [0, 3.9, -2.9], [0, 2.0, -1.0]]), R); // crest plume, swept back
   for (const [pts, c] of [[[[.62, 1.9, .5], [.5, 2.2, .3], [.7, 1.95, -.2], [1.0, 3.3, -2.3], [.95, 2.6, -.9]], W], [[[.84, 1.1, .2], [1.02, 1.5, .1], [.86, 1.6, -.4], [1.55, 2.5, -1.7], [.9, 1.0, -.3]], N]]) both(hd, hull(pts), c); hd.pair(drum(.32, .36), M, [.9, 1.3, 0], [0, 0, 1.57]);
   for (const k of [1, -1]) hd.light(hull([[.09, 1.17, 1.06], [.2, 1.12, 1.0], [.58, 1.3, .9], [.62, 1.47, .84], [.1, 1.33, 1.06], [.2, 1.2, .7], [.5, 1.35, .6]].map(([x, y, z]) => [x * k, y, z])), eye);
@@ -176,63 +176,58 @@ export function makeHeron() {
   return Object.assign(rig, { pads, joints, fire: glow('#000'), edge: glow('#000'), smokeless: true, arm: carry(rig) });
 }
 
-// ---------------------------------------------------------------- THRESHER / 鬼刈 (opponent): harvest machine armoured as a samurai
-const T = { O: '#c0222f', C: '#2b2439', I: '#181426', S: '#e0aa3a', F: '#5b5470' };
+// ---------------------------------------------------------------- THRESHER (opponent): field machine rebuilt for war. Barrel body, dome head with one lens, big round shoulders, bell-bottom legs
+const T = { O: '#3f7470', C: '#2b4a52', I: '#20222e', S: '#e07a32', B: '#d8d0ba', F: '#5c5f6c' };
+/** Pressed-steel dome, flattened by (x, y, z). */
+const dome = (r, x = 1, y = 1, z = 1, cut = Math.PI / 2) => new THREE.SphereGeometry(r, 22, 9, 0, 6.2832, 0, cut).scale(x, y, z);
+const lathe = pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 20);
 export function thresherForearm(s) {
-  const { O, C, I, S, F } = T, k = s === 'R' ? -1 : 1;
-  const el = new Parts().add(bone('el' + s, 1.3), F).add(drum(.85, 1.8), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.0, 1.05, 1.15, 1.2, .35, .1], [-2.0, 1.36, 1.45, 1.45, .45, .15], [-.9, 1.2, 1.3, 1.25, .4, .1], [-.3, .85, .95, .95, .3]]), O).add(loft([[-3.2, 1.1, 1.2, 1.25, .35], [-2.75, 1.26, 1.36, 1.4, .4]]), S);
-  for (let i = 0; i < 3; i++) el.add(loft([[-2.4 + i * .62, .22, 1.62, 0, .06, .08], [-1.95 + i * .62, .3, 1.66, 0, .08, .1]]), C); // kote splints
-  if (s === 'L') { for (let i = 0; i < 4; i++) el.add(cyl(.2, .2, 2.1, 6), I, [(i - 1.5) * .5, -2.7, -1.6]).add(cyl(.27, .27, .3, 6), S, [(i - 1.5) * .5, -3.6, -1.6]); el.add(new THREE.CylinderGeometry(1.0, 1.0, 1.0, 6), C, [1.5, -1.4, 0], [0, 0, 1.57]).add(new THREE.CylinderGeometry(.45, .45, 1.2, 6), S, [1.5, -1.4, 0], [0, 0, 1.57]); }
-  else el.add(hull([[0, -.6, -.9], [0, -2.4, -.9], [-.25, -.6, .7], [.25, -.6, .7], [k * 1.1, .7, -.6]]), S, [k * 1.2, 0, 0]); return el.build();
+  const { O, C, I, S, B, F } = T, k = s === 'R' ? -1 : 1, el = new Parts().add(bone('el' + s, 1.3), F).add(drum(.92, 1.9), I, [0, 0, 0], [0, 0, 1.57]);
+  el.add(lathe([[1.02, -3.15], [1.5, -2.9], [1.62, -2.1], [1.5, -1.2], [1.12, -.45], [.9, -.4]]), O).add(lathe([[1.0, -3.4], [1.3, -3.36], [1.44, -3.0], [1.44, -2.8]]), C).add(lathe([[1.6, -2.35], [1.7, -2.3], [1.7, -1.95], [1.6, -1.9]]), S);
+  if (s === 'L') { for (let i = 0; i < 4; i++) el.add(cyl(.2, .2, 2.1, 8), I, [(i - 1.5) * .5, -2.7, -1.75]).add(cyl(.27, .27, .3, 8), B, [(i - 1.5) * .5, -3.6, -1.75]); el.add(drum(1.05, 1.0), C, [1.65, -1.6, 0], [0, 0, 1.57]).add(drum(.5, 1.25), S, [1.65, -1.6, 0], [0, 0, 1.57]); } // lash reel and repeater
+  else el.add(plate(.34, 2.9, 2.3, { b: .16, tz: .8 }), C, [k * 1.75, -1.7, 0], [0, 0, k * .06]).add(plate(.2, .5, 1.6, { b: .05 }), B, [k * 1.95, -1.1, 0], [0, 0, k * .06]);
+  return el.build();
 }
 export function thresherHand() {
-  const { O, I, F } = T;
-  const ha = new Parts().add(plate(1.35, 1.1, 1.3, { b: .24 }), I, [0, -.1, 0]).add(plate(1.42, .7, .8, { b: .18, tz: .8 }), O, [0, .1, -.45]); for (let i = 0; i < 4; i++) ha.add(plate(.75, .27, .42, { b: .07 }), I, [-.2, -.55 + i * .31, .8]).add(plate(.4, .27, .5, { b: .07 }), F, [.42, -.55 + i * .31, .7]); return ha.build();
+  const { C, I, F } = T, ha = new Parts().add(plate(1.35, 1.1, 1.3, { b: .3 }), I, [0, -.1, 0]).add(plate(1.42, .75, .85, { b: .26, tz: .8 }), C, [0, .1, -.45]);
+  for (let i = 0; i < 4; i++) ha.add(plate(.75, .27, .42, { b: .1 }), I, [-.2, -.55 + i * .31, .8]).add(plate(.4, .27, .5, { b: .1 }), F, [.42, -.55 + i * .31, .7]); return ha.build();
 }
 export function makeThresher() {
   if (custom.enemy) return customEnemy(custom.enemy);
-  const O = '#c0222f', C = '#2b2439', I = '#181426', S = '#e0aa3a', Q = '#7d1530', B = '#efe4cf', F = '#5b5470', V = '#5b3f9a';
-  const eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5);
-  const pel = new Parts().add(bone('pelvis', 1.3), F).add(drum(1.9, 1.5), I, [0, .1, 0]); // kusazuri: hanging tassets of lapped boards
-  for (let i = 0; i < 7; i++) { const a = (i + .5) / 7 * 6.283; for (let r = 0; r < 4; r++) pel.add(shell([[-1.15 - r * .8, 2.6 + r * .32, 2.3 + r * .3], [-.2 - r * .8, 2.42 + r * .32, 2.14 + r * .3]], .74, .16, 2), r === 3 ? S : r % 2 ? C : O, [0, .3, 0], [0, a, 0]); }
-  const tor = new Parts().add(bone('torso', 1.2), F).add(drum(1.6, 1.1), I, [0, 0, 0]); for (let i = 0; i < 3; i++) tor.add(loft([[.35 + i * .62, 1.72 + i * .2, 1.5 + i * .12, 1.5, .6, .1], [1.05 + i * .62, 1.6 + i * .2, 1.38 + i * .12, 1.4, .55, .1]]), i % 2 ? O : C);
-  tor.add(loft([[2.1, 2.2, 1.75, 1.7, .8, .3], [3.1, 3.0, 2.25, 2.0, 1.0, .5], [4.6, 3.35, 2.3, 2.1, 1.0, .5], [5.5, 2.6, 1.5, 1.7, .8, .2]]), O).add(loft([[2.0, 2.3, 1.85, 1.75, .8, .3], [2.35, 2.48, 1.98, 1.85, .8, .36]]), S).add(loft([[5.2, 2.2, 1.7, 1.6, .7, .3], [6.1, 1.75, 1.45, 1.5, .6, .2]]), C)
-    .pair(loft([[-1.1, .5, .3, .2, .14], [1.0, .75, .3, .2, .16]]), C, [2.2, 4.3, 2.1], [-.05, .45, .1]);
-  tor.add(new THREE.CylinderGeometry(1.45, 1.6, .6, 6), I, [0, 3.7, 2.72], [1.57, 0, 0]).add(new THREE.TorusGeometry(1.42, .17, 4, 6).toNonIndexed(), S, [0, 3.7, 3.02], [0, 0, .524]); // furnace behind a hexagonal crest
-  for (let i = 0; i < 5; i++) { const y = (i - 2) * .42; for (const k of [1, -1]) tor.light(new THREE.BoxGeometry(1.02 - Math.abs(i - 2) * .14, .19, .1), fire, [k * (.47 - Math.abs(i - 2) * .06), 3.6 + y, 3.04], [0, 0, k * .38]); }
-  tor.add(plate(3.8, 3.4, 1.8, { b: .4, tz: .7 }), C, [0, 3.8, -2.7]).pair(plate(.9, 3, .9, { b: .2 }), O, [1.6, 3.7, -3.4]);
-  for (const k of [1, -1]) { tor.add(new THREE.CylinderGeometry(.55, .42, 4.6, 6), I, [k * 1.75, 6.6, -3.7], [-.3, 0, -k * .28]).add(new THREE.CylinderGeometry(.7, .62, .8, 6), S, [k * 2.3, 8.5, -4.27], [-.3, 0, -k * .28]).light(new THREE.CircleGeometry(.48, 6), fire, [k * 2.43, 8.93, -4.4], [-1.87, k * .28, 0]); }
-  tor.add(cyl(.11, .11, 9, 6), I, [0, 8.2, -4.1]).add(cyl(.09, .09, 2.5, 6), I, [1.1, 12.5, -4.1], [0, 0, 1.57]).add(plate(2, 5.4, .08, { b: .02 }), Q, [1.2, 9.7, -4.1]).add(plate(2.02, .5, .1, { b: .02 }), B, [1.2, 11.6, -4.1]).add(new THREE.CylinderGeometry(.68, .68, .14, 20), B, [1.2, 9.9, -4.1], [1.57, 0, 0]).add(new THREE.CylinderGeometry(.36, .36, .18, 6), Q, [1.2, 9.9, -4.1], [1.57, 0, 0]); // sashimono banner
-  const hd = new Parts().add(cyl(.8, 1.0, .9, 10), I, [0, .1, 0]);
-  hd.add(loft([[.25, .34, 1.12, .5, .12, .3], [.8, .78, 1.12, .8, .25, .22], [1.35, .9, 1.0, .9, .3, .12]]), C).add(loft([[.5, .5, 1.3, 0, .14, .26], [.82, .62, 1.24, 0, .16, .26]]), O).add(loft([[1.2, .86, 1.0, 0, .25, .12], [1.72, .92, 1.0, 0, .25, .12]]), I); // demon half-mask
-  both(hd, hull([[.24, .84, 1.46], [.42, .84, 1.36], [.33, .9, 1.2], [.37, 1.1, 1.5]]), B); both(hd, hull([[.12, .5, 1.5], [.26, .5, 1.42], [.2, .55, 1.2], [.19, .2, 1.5]]), B);
-  hd.add(shell([[1.62, 1.32, 1.42], [2.2, 1.28, 1.36], [2.75, .95, 1.0], [3.05, .4, .42], [3.1, .1, .1]], 6.28, .2, 10), O).add(shell([[1.5, 1.52, 1.78], [1.78, 1.34, 1.44]], 2.5, .14, 7), S).add(drum(.3, .4, 8), S, [0, 3.1, 0]); for (let i = 0; i < 5; i++) { const a = Math.PI + (i - 2) * .75; hd.add(hull([[-.07, 1.8, 1.36], [.07, 1.8, 1.36], [0, 1.8, 1.5], [0, 2.6, 1.16], [0, 3.05, .4]]), S, [0, 0, 0], [0, a, 0]); }
-  for (let i = 0; i < 4; i++) hd.add(shell([[1.2 - i * .42, 1.5 + i * .24, 1.55 + i * .24], [1.68 - i * .42, 1.36 + i * .22, 1.42 + i * .22]], 4.1, .13, 9), i % 2 ? C : i ? Q : O, [0, 0, 0], [0, Math.PI, 0]); // neck guard
-  const horn = (k, P) => { for (let i = 0; i < P.length - 1; i++) hd.add(hull([P[i], P[i + 1]].flatMap(([x, y, z, w]) => [[k * x, y - w * .2, z + .1], [k * (x + w), y, z], [k * x, y - w * .2, z - .1]])), S); }; horn(1, [[.15, 2.05, 1.55, .5], [1.25, 2.65, 1.5, .62], [1.95, 3.8, 1.3, .52], [2.05, 5.0, 1.05, .34], [1.7, 6.1, .8, .04]]); horn(-1, [[.15, 2.05, 1.55, .5], [1.25, 2.65, 1.5, .62], [1.85, 3.55, 1.35, .5]]); // sickle crest, one side snapped off
-  hd.add(new THREE.CylinderGeometry(.36, .36, .2, 6), S, [0, 2.12, 1.55], [1.4, 0, 0]);
-  for (const k of [1, -1]) hd.light(hull([[.12, 1.3, 1.2], [.62, 1.46, 1.02], [.74, 1.62, .94], [.14, 1.42, 1.2], [.2, 1.35, .8], [.6, 1.5, .7]].map(([x, y, z]) => [x * k, y, z])), eye);
+  const { O, C, I, S, B, F } = T, eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5);
+  const pel = new Parts().add(bone('pelvis', 1.3), F).add(drum(2.1, 1.7), I, [0, .1, 0]).add(plate(1.5, 2.3, .8, { b: .3, tx: 1.15 }), S, [0, -.5, 1.95], [-.08, 0, 0]);
+  for (const [a, w, l, c] of [[.95, 1.0, 2.7, O], [-.95, 1.0, 2.7, O], [1.95, .85, 3.0, C], [-1.95, .85, 3.0, C], [3.14, 1.1, 2.5, O]]) pel.add(shell([[-l, 3.35, 3.05], [-l * .5, 3.0, 2.7], [.35, 2.35, 2.05]], w, .24, 7), c, [0, .3, 0], [0, a, 0]).add(shell([[-l - .12, 3.42, 3.12], [-l + .22, 3.4, 3.1]], w, .26, 7), B, [0, .3, 0], [0, a, 0]); // skirt plates
+  const tor = new Parts().add(bone('torso', 1.2), F).add(drum(1.7, 1.2), I, [0, 0, 0]);
+  for (let i = 0; i < 4; i++) tor.add(new THREE.TorusGeometry(1.62 + i * .06, .3, 8, 22).rotateX(1.57).scale(1, 1, .86), I, [0, .55 + i * .44, 0]); // rubber bellows at the waist
+  const chest = lathe([[1.75, 1.95], [2.6, 2.3], [3.2, 3.1], [3.35, 4.0], [3.0, 4.95], [2.2, 5.6], [1.3, 5.85]]).scale(1, 1, .8); tor.add(chest, O).add(lathe([[3.33, 3.55], [3.46, 3.6], [3.46, 3.95], [3.35, 4.0]]).scale(1, 1, .8), C).add(lathe([[1.2, 5.5], [1.95, 5.6], [2.05, 6.05], [1.75, 6.35], [1.3, 6.3]]), C);
+  tor.add(plate(3.3, 2.0, 1.1, { b: .35, tx: .9 }), C, [0, 3.35, 2.25], [-.06, 0, 0]); for (let i = 0; i < 4; i++) tor.light(new THREE.BoxGeometry(2.5 - i * .1, .17, .1), fire, [0, 2.75 + i * .4, 2.86 - i * .03]).add(plate(2.7, .12, .34, { b: .03 }), I, [0, 2.95 + i * .4, 2.84 - i * .03], [.3, 0, 0]); // furnace grille
+  tor.pair(drum(.5, .5), S, [2.35, 4.75, 1.55], [1.3, 0, 0]).pair(hose([[1.9, 2.4, 1.6], [3.0, 1.6, 1.5], [2.7, .8, .2], [1.9, .6, -1.2], [1.6, 2.2, -2.4]], .24), F, [0, 0, 0]);
+  tor.add(cyl(1.45, 1.45, 4.4, 18), C, [0, 3.7, -2.9]).add(dome(1.45, 1, .5, 1), C, [0, 5.9, -2.9]).add(cyl(1.52, 1.52, .3, 18), B, [0, 2.6, -2.9]).add(cyl(1.52, 1.52, .3, 18), B, [0, 4.8, -2.9]); // boiler
+  for (const k of [1, -1]) tor.add(cyl(.5, .42, 4.2, 14), I, [k * 1.75, 6.3, -3.5], [-.22, 0, -k * .2]).add(cyl(.66, .6, .7, 14), F, [k * 2.17, 8.1, -3.92], [-.22, 0, -k * .2]).light(new THREE.CircleGeometry(.46, 14), fire, [k * 2.25, 8.47, -4.0], [-1.79, k * .2, 0]);
+  tor.add(cyl(.05, .09, 5, 6), I, [-1.1, 7.6, -3.3], [-.15, 0, .1]);
+  const hd = new Parts().add(cyl(1.0, 1.2, .9, 14), I, [0, .2, 0]);
+  hd.add(lathe([[1.35, .45], [1.62, .6], [1.66, 1.0], [1.55, 1.12]]).scale(1, 1, 1.08), O).add(cyl(1.44, 1.5, .85, 22).scale(1, 1, 1.08), I, [0, 1.45, 0]).add(dome(1.62, 1, .82, 1.1), O, [0, 1.8, 0]).add(shell([[1.72, 1.78, 1.95], [2.02, 1.62, 1.78]], 2.5, .18, 9), C) // dome over a dark track in which the lens rides
+    .add(plate(.3, 1.0, 1.9, { b: .1, tz: .5 }), S, [0, 3.0, -.25], [-.1, 0, 0]).pair(drum(.42, .5), F, [1.66, 1.45, 0], [0, 0, 1.57]).pair(plate(.16, .85, .3, { b: .05 }), O, [.95, 1.45, 1.3], [0, .62, 0]);
+  hd.light(new THREE.SphereGeometry(.3, 14, 10).scale(1, 1, .5), eye, [.32, 1.44, 1.56]).light(new THREE.TorusGeometry(.42, .035, 6, 20), eye, [.32, 1.44, 1.6]);
   const parts = { pelvis: pel.build(), torso: tor.build(), head: hd.build() }, pads = {}, joints = {};
   for (const s of ['R', 'L']) {
-    const k = s === 'R' ? -1 : 1, pad = new Parts(); // o-sode: hanging shoulder board of lapped, laced plates; comes off in the first break and bares the frame
-    pad.add(loft([[.1, 1.2, 1.6, 1.6, .4], [1.0, 1.3, 1.75, 1.75, .5], [1.6, .8, 1.1, 1.1, .4]]), O, [k * .3, .2, 0]).add(plate(.5, .7, 4.5, { b: .12 }), S, [k * 1.75, 1.55, 0], [0, 0, k * .2]);
-    for (let i = 0; i < 6; i++) { const X = k * (1.82 + i * .17), Y = 1.0 - i * .64; pad.add(plate(.34, .78, 4.3 + i * .08, { b: .09 }), i % 2 ? C : O, [X, Y, 0], [0, 0, k * .3]); for (const z of [-1.5, -.5, .5, 1.5]) pad.add(plate(.4, .34, .16, { b: .02 }), i === 5 ? S : B, [X + k * .03, Y, z], [0, 0, k * .3]); }
-    const sg = new Parts().add(bone('sh' + s, 1.4), F).add(drum(1.0, 1.9), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-2.9, .9, 1.0, 1.0, .3], [-1.4, 1.02, 1.15, 1.15, .35]]), C); ram(sg, 0, -.4, -.95, 2.4, .17); const sh = sg.build(); pads[s] = pad.build(); sh.add(pads[s]);
-    sh.add(joints[s] = exposedJoint(k * -.3)); parts['sh' + s] = sh;
+    const k = s === 'R' ? -1 : 1, pad = new Parts(); // pressed shoulder dome: comes off in the first break and bares the frame
+    pad.add(dome(2.35, .95, 1, 1.02, 1.9), O, [k * .95, -.25, 0], [0, 0, -k * .42]).add(new THREE.TorusGeometry(2.24, .17, 6, 26).rotateX(1.57).scale(.95, 1, 1.02), B, [k * .65, -.92, 0], [0, 0, -k * .42]).add(drum(.55, .5), S, [k * 3.05, .65, 0], [0, 0, -k * 1.15]); if (s === 'R') pad.add(plate(.5, 2.6, 3.0, { b: .2, tz: .8 }), C, [k * 3.05, -.75, 0], [0, 0, k * .12]);
+    const sg = new Parts().add(bone('sh' + s, 1.4), F).add(drum(1.1, 2.0), I, [0, 0, 0], [0, 0, 1.57]).add(lathe([[.95, -3.0], [1.15, -2.9], [1.22, -1.6], [1.0, -1.1]]), C); ram(sg, 0, -.4, -.95, 2.4, .17); const sh = sg.build(); pads[s] = pad.build(); sh.add(pads[s]); sh.add(joints[s] = exposedJoint(k * -.3)); parts['sh' + s] = sh;
     parts['el' + s] = thresherForearm(s); parts['ha' + s] = thresherHand();
-    const th = new Parts().add(bone('hip' + s, 1.35), F).add(drum(1.0, 1.7), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.4, 1.1, 1.2, 1.15, .35], [-1.8, 1.4, 1.5, 1.4, .45, .1], [-.5, 1.2, 1.3, 1.25, .4]]), C).add(loft([[-3.0, .8, 1.45, 0, .2, .1], [-2.2, .95, 1.62, 0, .24, .14]]), O); parts['hip' + s] = th.build();
-    const kn = new Parts().add(bone('knee' + s, 1.35), F).add(drum(1.0, 2.0), I, [0, 0, 0], [0, 0, 1.57]).add(loft([[-3.5, 1.75, 1.75, 2.0, .55, .2], [-2.4, 1.55, 1.65, 1.9, .5, .3], [-1.2, 1.25, 1.45, 1.4, .4, .25], [-.5, .95, 1.1, 1.05, .3, .1]]), O).add(loft([[-3.75, 1.62, 1.6, 1.85, .5, .2], [-3.2, 1.86, 1.88, 2.1, .58, .2]]), S);
-    for (const x of [-.75, 0, .75]) kn.add(loft([[-3.1, .2, 2.1 - Math.abs(x) * .25, 0, .06, .06], [-1.3, .16, 1.85 - Math.abs(x) * .35, 0, .05, .05]]), C, [x, 0, 0]); kn.add(loft([[-1.2, .4, 1.75, 0, .14, .15], [0, .95, 1.75, 0, .3, .4], [.7, .85, 1.45, 0, .28, .35], [1.5, .3, .95, 0, .1, .15]]), S); parts['knee' + s] = kn.build();
-    parts['foot' + s] = new Parts().add(plate(2.6, .45, 4.8, { b: .2 }), I, [0, -.6, .8]).add(loft([[-.5, 1.3, 2.2, 1.5, .5, .2], [.1, 1.05, 1.4, 1.3, .4, .1], [.7, .7, .7, .9, .3]]), O).add(loft([[-.55, .72, 1.15, 0, .3, .15], [-.05, .55, .75, 0, .22, .1]]), S, [-k * .5, 0, 2.2]).add(loft([[-.55, .42, .95, 0, .2, .12], [-.08, .3, .6, 0, .14, .08]]), S, [k * .82, 0, 2.1]).build(); // split toe
+    parts['hip' + s] = new Parts().add(bone('hip' + s, 1.35), F).add(drum(1.1, 1.8), I, [0, 0, 0], [0, 0, 1.57]).add(lathe([[1.05, -3.5], [1.3, -3.4], [1.62, -1.9], [1.45, -.7], [1.1, -.4]]), C).build();
+    const kn = new Parts().add(bone('knee' + s, 1.35), F).add(drum(1.05, 2.1), I, [0, 0, 0], [0, 0, 1.57]).add(lathe([[1.7, -3.85], [2.2, -3.75], [2.12, -3.0], [1.72, -1.9], [1.4, -.9], [1.0, -.55]]).scale(1, 1, 1.08), O).add(lathe([[2.16, -3.9], [2.3, -3.84], [2.26, -3.4], [2.16, -3.36]]).scale(1, 1, 1.08), B);
+    kn.add(dome(1.12, 1, 1.1, .8, 1.75).rotateX(1.25), S, [0, .05, .95]).pair(cyl(.34, .4, 1.5, 12), F, [1.5, -2.9, -1.3], [.12, 0, 0]); parts['knee' + s] = kn.build();
+    parts['foot' + s] = new Parts().add(plate(2.8, .5, 4.9, { b: .3 }), I, [0, -.6, .75]).add(dome(1.45, 1, .95, 1.75), O, [0, -.42, .95]).add(dome(1.0, 1.15, .85, 1), C, [0, -.42, 2.35]).build();
   }
   const rig = new Rig(parts, 1.05, { shX: 4.0 }); Object.assign(rig, { pads, joints, eye, fire, edge });
   rig.cleaver = cleaver(edge); rig.j.haR.add(rig.cleaver); return rig;
 }
-// furnace-heated field sword: long curved single edge (cutting side = -Y)
+/** Furnace-heated cutter: a broad, straight slab of machine steel with a glowing edge (cutting side = -Y). */
 export function cleaver(edge = glow('#ff9a45', 1.4)) {
-  const I = '#181426', S = '#e0aa3a', L = '#d3d8ea', V = '#7d1530', cl = new Parts(), N = 7, at = i => { const z = 1.2 + i * 1.62; return { z, y: .0105 * z * z - .1, w: .62 - i * .03 }; };
-  cl.add(cyl(.27, .3, 4, 8), I, [0, 0, -.8], [1.57, 0, 0]).add(cyl(.36, .36, .4, 8), S, [0, 0, -2.8], [1.57, 0, 0]).add(new THREE.CylinderGeometry(1.0, 1.0, .22, 8), S, [0, 0, 1.1], [1.57, 0, 0]); for (let i = 0; i < 5; i++) cl.add(plate(.66, .3, .3, { b: .04 }), V, [0, 0, -2.2 + i * .62], [.78, 0, 0]);
-  for (let i = 0; i < N; i++) { const a = at(i), b = at(i + 1), end = i === N - 1, seg = (hi, lo, t, u) => hull([a, end ? { ...b, y: b.y + .5, w: .1 } : b].flatMap(q => [[-t, q.y + q.w * hi, q.z], [t, q.y + q.w * hi, q.z], [-u, q.y + q.w * lo, q.z], [u, q.y + q.w * lo, q.z]])); cl.add(seg(1, .72, .17, .17), I).add(seg(.76, -.45, .15, .13), L).light(seg(-.4, -1.15, .125, .02), edge); }
-  return cl.build();
+  const I = '#20222e', M = '#8b92a4', L = '#c9cedb', cl = new Parts(), slab = (z0, z1, y0, y1, t, tip = 0) => hull([[-t, y0, z0], [t, y0, z0], [-t, y1, z0], [t, y1, z0], [-t, y0, z1 - tip], [t, y0, z1 - tip], [-t, y1, z1], [t, y1, z1]]);
+  cl.add(cyl(.27, .3, 3.6, 10), I, [0, 0, -.7], [1.57, 0, 0]).add(cyl(.38, .38, .4, 10), T.S, [0, 0, -2.5], [1.57, 0, 0]).add(plate(.8, 2.2, .7, { b: .15 }), I, [0, .1, 1.3]).add(plate(.62, .5, 1.5, { b: .1 }), T.S, [0, .85, 2.2]);
+  cl.add(slab(1.6, 12.7, .25, .95, .2, .9), I).add(slab(1.6, 12.4, -.55, .32, .15, .9), M).add(slab(3.2, 9.4, -.1, .2, .19), L).light(slab(1.9, 11.6, -.95, -.5, .06, .5), edge); return cl.build();
 }
 
 /** Segmented arc lash following a bending curve. */

@@ -39,7 +39,7 @@ function eye(g, x, y, sx, sy, m, lid, tilt) {
   g.fillStyle = 'rgba(70,40,90,.34)'; g.fillRect(-24, -20, 50, lid ? 25 : 12); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(i - 4.6, -5.4, 3.3, 4.2, .2, 0, 7); g.fill(); g.beginPath(); g.ellipse(i + 5, 6.6, 1.6, 2.1, 0, 0, 7); g.fill(); g.restore();
   fill(g, lid ? EYE.half : EYE.lash, LASH); stroke(g, EYE.fold, 'rgba(120,58,66,.75)', 1); stroke(g, EYE.low, '#7a4048', 1.2); g.restore();
 }
-const CORD = g => { fill(g, S.cordEnds, '#c8283a', '#6a1428', 1.1); g.save(); g.translate(41, -83); g.rotate(-.35); g.scale(.62, .92); g.translate(-41, 83); fill(g, S.cord, '#e8404a', '#6a1428', 1.5); g.restore(); stroke(g, P('M35,-90 C40,-88 45,-89 49,-92 M34,-83 C39,-80 46,-81 50,-84 M35,-76 C40,-73 45,-74 49,-77'), '#8c1a2c', 1.1); };
+const CORD = g => { g.save(); g.translate(41, -83); g.rotate(-.35); g.scale(.62, .92); g.translate(-41, 83); fill(g, S.cord, '#5d6470', '#2a2d38', 1.4); g.restore(); };
 const MOUTH = [g => { stroke(g, P('M-30,58.6 C-26,57.8 -18,58 -13,59'), '#8a3f48', 1.5); stroke(g, P('M-24,65 C-21,66 -19,66 -17,65'), 'rgba(200,120,115,.8)', 1.2); },
   g => fill(g, P('M-27,57.5 C-24,56.5 -19,56.5 -16,57.5 C-17,61 -25,61.5 -27,57.5 Z'), '#b65a60', '#8a3f48', 1),
   g => { const p = P('M-31,55 C-25,53 -17,53 -12,55 C-13,66 -27,68 -31,55 Z'); fill(g, p, '#8c2b40'); g.save(); g.clip(p); g.fillStyle = '#fff'; g.fillRect(-32, 52, 24, 4.4); g.fillStyle = '#e57f83'; g.beginPath(); g.ellipse(-21, 66, 7, 4, 0, 0, 7); g.fill(); g.restore(); stroke(g, p, '#7a3040', 1.2); }];

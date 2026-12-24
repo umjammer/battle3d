@@ -3,7 +3,7 @@
 A cockpit-view mech duel in the style of Japanese robot animation. Break the other machine's balance, get in close, and
 take its arm. Either machine can be yours; the computer flies the other. Exchange them on the title or results screen.
 
-| | *Heron* (白鷺) | *Thresher* (鬼刈) |
+| | *Heron* | *Thresher* |
 |---|---|---|
 | Machine | brand new, very strong | old, hot, smoky |
 | Pilot | a beginner: aim shakes, worse after a hit, steadier with every success | a veteran: steady hands, wide parry |
@@ -56,11 +56,16 @@ Press any button on the DualShock 4 (USB or Bluetooth) once so that the browser 
 
 ## Animation style
 
-- Poses are held drawings: 12 a second, 24 for strikes, with a fast snap, a small overshoot and a trembling wind-up
-  (`Rig` in `src/mech.js`). The camera and the ground movement stay smooth.
-- Two-tone shading with cool shadows and clean panel lines (`src/toon.js`).
-- Impact frames, concentration lines and the painted freeze frame on the results screen are in `FINAL` in `src/main.js`.
-- Cut-ins, kanji title cards and the radio window are in `src/hud.js`; the rival's portrait is in `src/portrait.js`.
+The look follows how Japanese television and film robot animation is *made*, not Japanese cultural imagery.
+
+- **Background and cel are different pictures.** Scenery is poster-colour painting: soft light, brushwork, aerial haze, no
+  outlines (`paintMat` in `src/toon.js`). Machines and effects are cels: flat paint, hard two-step shadows, and a thin line
+  tinted by the paint beside it (`toonMat`, `outlineMat`).
+- **Limited animation.** Poses are held drawings, 12 a second and 24 for strikes: fast snap, small overshoot, trembling
+  wind-up (`Rig` in `src/mech.js`). The camera and the ground movement stay smooth.
+- **Camera stage.** Diffusion filter, light spilling in from the sun side, cool falloff, film grain, two-frame impact
+  flashes and the painted freeze frame on the results screen (`FINAL` in `src/main.js`).
+- Eye cut-ins, captions and the radio window are in `src/hud.js`; the rival's portrait is in `src/portrait.js`.
 
 ## Using your own models
 
