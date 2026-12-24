@@ -79,22 +79,81 @@ export function beamBlade(color = '#39c8ff') {
   g.add(new Parts().add(cyl(.22, .26, 2.1, 8), '#3a4048', [0, 0, 0], [1.57, 0, 0]).add(cyl(.4, .32, .4, 8), '#e0a02e', [0, 0, 1], [1.57, 0, 0]).build()); return g;
 }
 export function rifle() {
-  const D = '#2c3152', M = '#7f88ab', P = new Parts();
-  P.add(plate(.9, 1.3, 4.2, { b: .2, tz: .8 }), D, [0, .35, .8]).add(plate(1.15, .7, 2.3, { b: .15 }), M, [0, .95, .6]).add(cyl(.27, .33, 5, 8), D, [0, .5, 5], [1.57, 0, 0]).add(plate(.75, 1.05, 1.7, { b: .15 }), '#e8402c', [0, .45, 3.4]);
-  P.add(cyl(.45, .45, .9, 8), M, [0, .5, 7.3], [1.57, 0, 0]).add(plate(.6, 1.5, .7, { b: .1 }), D, [0, -.8, 0], [.25, 0, 0]).add(plate(.6, 1.1, 2.1, { b: .15, tz: .6 }), D, [0, .1, -2.1]).add(cyl(.4, .4, 1.6, 10), '#1c1f38', [.2, 1.65, .7], [1.57, 0, 0]).add(cyl(.7, .7, .8, 12), M, [0, -.45, 2], [0, 0, 1.57]);
-  P.light(new THREE.CircleGeometry(.3, 12), glow('#7ff5e0', 1.4), [.2, 1.65, 1.52]).light(new THREE.BoxGeometry(.05, .14, 1.4), glow('#7ff5e0', 1.3), [.6, .95, .6]).light(new THREE.BoxGeometry(.05, .14, 1.4), glow('#7ff5e0', 1.3), [-.6, .95, .6]);
+  // RX-78-2 BOWA·XBR-M-79-07G Beam Rifle: gunmetal receiver, slender barrel, yellow scope, vertical foregrip
+  const D = '#484f5e', M = '#7c8596', K = '#282d38', Y = '#f2be29', P = new Parts();
+  P.add(plate(.82, 1.32, 3.8, { b: .16, tz: .85 }), D, [0, .38, .6]) // main receiver
+    .add(plate(.94, .62, 2.2, { b: .12 }), M, [0, .92, .5]) // upper shroud
+    .add(plate(.56, 1.05, 1.85, { b: .12, tz: .65 }), D, [0, .18, -1.95]) // rear stock
+    .add(plate(.46, 1.4, .62, { b: .08 }), K, [0, -.78, -.05], [.22, 0, 0]) // pistol grip
+    .add(plate(.72, .88, 1.6, { b: .12 }), M, [0, .42, 3.1]) // forward receiver collar
+    .add(cyl(.22, .27, 4.6, 10), D, [0, .46, 5.4], [1.57, 0, 0]) // slender beam barrel
+    .add(cyl(.36, .32, .85, 10), M, [0, .46, 7.65], [1.57, 0, 0]) // muzzle shroud ring
+    .add(cyl(.24, .24, .35, 10), K, [0, .46, 8.15], [1.57, 0, 0]) // muzzle tip
+    .add(plate(.34, 1.25, .42, { b: .06 }), D, [0, -.58, 2.55], [-.12, 0, 0]) // vertical foregrip
+    .add(cyl(.36, .36, .72, 10), M, [0, -.32, 1.4], [0, 0, 1.57]) // e-cap cylinder
+    .add(plate(.26, .48, .55, { b: .05 }), K, [.18, 1.25, .65]) // scope mount arm
+    .add(cyl(.36, .32, 1.75, 12), Y, [.22, 1.66, .75], [1.57, 0, 0]) // iconic yellow telescopic scope
+    .add(cyl(.4, .38, .32, 12), Y, [.22, 1.66, 1.52], [1.57, 0, 0]); // scope front hood
+  P.light(new THREE.CircleGeometry(.27, 12), glow('#7ff5e0', 1.5), [.22, 1.66, 1.7])
+    .light(new THREE.CircleGeometry(.17, 10), glow('#7ff5e0', 1.3), [0, .46, 8.34]);
   return P.build();
 }
-export function shield() { // asymmetric kite of separate slabs, so that it can come apart
-  const T = '#26305e', B = '#f3f5fc', Y = '#e8402c', G = new THREE.Group(), chunks = [];
-  const slab = (o, z0, z1) => { const cx = o.reduce((s, p) => s + p[0], 0) / o.length, cy = o.reduce((s, p) => s + p[1], 0) / o.length; return hull(o.flatMap(([x, y]) => [[x, y, z0], [cx + (x - cx) * .82, cy + (y - cy) * .86, z1]])); };
+export function shield() { // RX-78-2 Gundam Shield: white border, crimson red face, viewport slit, yellow Federation cross
+  const W = '#f3f5f9', R = '#cc3232', Y = '#f2be29', D = '#525968', K = '#202430', G = new THREE.Group(), chunks = [];
+  const slab = (o, z0, z1) => { const cx = o.reduce((s, p) => s + p[0], 0) / o.length, cy = o.reduce((s, p) => s + p[1], 0) / o.length; return hull(o.flatMap(([x, y]) => [[x, y, z0], [cx + (x - cx) * .9, cy + (y - cy) * .94, z1]])); };
   const chunk = (P, lostAt) => { const c = P.build(); c.userData.lostAt = lostAt; chunks.push(c); G.add(c); };
-  chunk(new Parts().add(slab([[-2.15, 1.4], [1.3, 4.6], [2.3, 2.6], [2.1, -1], [-2.2, -.4]], 0, .75), T).add(hull([[-.5, 2.2, .6], [.7, 3, .6], [.9, -1.4, .5], [-.4, -1.2, .5], [-.2, 1.9, 1.15], [.5, 2.6, 1.15], [.6, -1.1, 1.05], [-.1, -.9, 1.05]]), Y).add(plate(1.4, 3, .6), '#2c3152', [0, 0, -.4]), 4);
-  chunk(new Parts().add(slab([[-2, .2], [1.9, -.6], [1.52, -3.2], [-1.85, -2.2]], -.1, .5), B).add(plate(.9, 1.5, .5, { b: .12 }), Y, [.1, -1.9, .55]), 4);
-  chunk(new Parts().add(slab([[-1.87, -2.25], [1.5, -3.25], [1.2, -5.6], [-.2, -6.8], [-1.7, -4]], -.1, .48), B), 2);
-  chunk(new Parts().add(slab([[-2.1, 3.6], [1.25, 4.62], [-2.15, 1.45]], 0, .7), T), 3);
+  // main upper-middle body: white outer frame + crimson face + viewport slit + upper arm of yellow cross + rear mount
+  chunk(new Parts()
+    .add(slab([[-1.55, 4.9], [1.55, 4.9], [2.25, 3.65], [2.25, -.4], [-2.25, -.4], [-2.25, 3.65]], -.12, .45), W)
+    .add(slab([[-1.2, 4.4], [1.2, 4.4], [1.75, 3.45], [1.75, -.42], [-1.75, -.42], [-1.75, 3.45]], .35, .72), R)
+    .add(plate(1.55, .42, .22, { b: .04 }), K, [0, 2.85, .72]) // viewport slit
+    .add(plate(1.75, .6, .14, { b: .04 }), W, [0, 2.85, .64]) // viewport white surround
+    .add(hull([[0, 1.55, .72], [.28, -.1, .72], [0, -.42, .72], [-.28, -.1, .72], [0, 1.35, 1.05], [.16, -.1, 1.05], [0, -.42, 1.05], [-.16, -.1, 1.05]]), Y) // upper vertical star ray
+    .add(plate(1.5, 3.2, .55, { b: .1 }), D, [0, 1.0, -.42]), 4);
+  // center-lower body: white rim + crimson face + horizontal & lower rays of yellow Federation cross
+  chunk(new Parts()
+    .add(slab([[-2.25, -.38], [2.25, -.38], [2.0, -3.55], [-2.0, -3.55]], -.12, .45), W)
+    .add(slab([[-1.75, -.38], [1.75, -.38], [1.52, -3.45], [-1.52, -3.45]], .35, .72), R)
+    .add(hull([[-1.35, -.85, .72], [0, -.56, .72], [1.35, -.85, .72], [0, -1.14, .72], [-1.15, -.85, 1.05], [0, -.68, 1.05], [1.15, -.85, 1.05], [0, -1.02, 1.05]]), Y) // horizontal star rays
+    .add(hull([[0, -.38, .72], [.3, -.85, .72], [0, -3.3, .72], [-.3, -.85, .72], [0, -.38, 1.05], [.18, -.85, 1.05], [0, -3.05, 1.05], [-.18, -.85, 1.05]]), Y) // lower vertical star ray
+    .add(plate(1.4, 2.0, .45, { b: .08 }), D, [0, -1.6, -.38]), 4);
+  // lower tapered tip (breaks off at stage 2)
+  chunk(new Parts()
+    .add(slab([[-2.0, -3.52], [2.0, -3.52], [1.35, -5.65], [-1.35, -5.65]], -.12, .45), W)
+    .add(slab([[-1.5, -3.48], [1.5, -3.48], [.98, -5.18], [-.98, -5.18]], .35, .7), R), 2);
+  // top bevel cap (breaks off at stage 3)
+  chunk(new Parts()
+    .add(slab([[-1.55, 4.9], [1.55, 4.9], [1.15, 5.45], [-1.15, 5.45]], -.1, .42), W), 3);
   const crack = new Parts(), run = (pts, z) => { for (let i = 0; i < pts.length - 1; i++) { const [x, y] = pts[i], [u, v] = pts[i + 1], l = Math.hypot(u - x, v - y); crack.add(plate(.09 + .06 * (i % 2), l * 1.08, .05, { b: .01 }), '#120c10', [(x + u) / 2, (y + v) / 2, z], [0, 0, Math.atan2(v - y, u - x) - Math.PI / 2]); } };
-  for (const z of [.8, -.13]) { run([[1.9, 2.4], [1.1, 1.7], [1.3, .9], [.4, .3], [.6, -.5]], z); run([[1.1, 1.7], [-.2, 1.9], [-.9, 1.2]], z); run([[.4, .3], [-.8, -.1], [-1.5, .3]], z); } for (const z of [.55, -.16]) { run([[.6, -.8], [.1, -1.6], [.7, -2.6]], z); run([[.1, -1.6], [-1.2, -1.9]], z); }
+  for (const z of [.82, -.16]) { run([[1.7, 2.6], [1.0, 1.7], [1.2, .8], [.3, .2], [.5, -.6]], z); run([[1.0, 1.7], [-.2, 1.9], [-1.0, 1.2]], z); run([[.3, .2], [-.8, -.2], [-1.5, .2]], z); } for (const z of [.76, -.16]) { run([[.6, -1.2], [.1, -2.1], [.7, -3.1]], z); run([[.1, -2.1], [-1.1, -2.5]], z); }
+  const cr = crack.build(undefined, null); cr.visible = false; G.add(cr); G.userData = { chunks, cracks: cr }; return G;
+}
+/** MS-07B Gouf curved Zeon kite shield: bright Gouf blue face, dark cobalt rim & center ridge, breakable chunks. */
+export function goufShield() {
+  const B = '#2e78c8', N = '#1b3e8c', D = '#2b303c', G = new THREE.Group(), chunks = [];
+  const slab = (o, z0, z1) => { const cx = o.reduce((s, p) => s + p[0], 0) / o.length, cy = o.reduce((s, p) => s + p[1], 0) / o.length; return hull(o.flatMap(([x, y]) => [[x, y, z0], [cx + (x - cx) * .88, cy + (y - cy) * .93, z1]])); };
+  const chunk = (P, lostAt) => { const c = P.build(); c.userData.lostAt = lostAt; chunks.push(c); G.add(c); };
+  // upper curved Zeon shield body + raised center spine + forearm mount & heat-saber scabbard back
+  chunk(new Parts()
+    .add(slab([[-1.5, 4.35], [0, 4.9], [1.5, 4.35], [2.35, 2.5], [2.25, -.4], [-2.25, -.4], [-2.35, 2.5]], -.14, .46), N)
+    .add(slab([[-1.18, 3.95], [0, 4.42], [1.18, 3.95], [1.88, 2.35], [1.8, -.42], [-1.8, -.42], [-1.88, 2.35]], .36, .74), B)
+    .add(hull([[-.28, 4.35, .68], [.28, 4.35, .68], [.34, -.42, .68], [-.34, -.42, .68], [-.14, 4.15, 1.08], [.14, 4.15, 1.08], [.18, -.42, 1.08], [-.18, -.42, 1.08]]), N) // central ridge
+    .add(plate(1.5, 3.0, .55, { b: .12 }), D, [0, .9, -.44]), 4);
+  // mid-lower tapered shield body
+  chunk(new Parts()
+    .add(slab([[-2.25, -.38], [2.25, -.38], [1.82, -3.35], [-1.82, -3.35]], -.14, .46), N)
+    .add(slab([[-1.8, -.38], [1.8, -.38], [1.4, -3.28], [-1.4, -3.28]], .36, .74), B)
+    .add(hull([[-.34, -.38, .68], [.34, -.38, .68], [.24, -3.3, .68], [-.24, -3.3, .68], [-.18, -.38, 1.08], [.18, -.38, 1.08], [.12, -3.2, 1.04], [-.12, -3.2, 1.04]]), N)
+    .add(plate(1.3, 1.9, .45, { b: .1 }), D, [0, -1.6, -.4]), 4);
+  // lower pointed tip (breaks off at stage 2)
+  chunk(new Parts()
+    .add(slab([[-1.82, -3.32], [1.82, -3.32], [0, -6.15]], -.14, .44), N)
+    .add(slab([[-1.38, -3.28], [1.38, -3.28], [0, -5.55]], .36, .72), B), 2);
+  // upper-left corner flange (breaks off at stage 3)
+  chunk(new Parts()
+    .add(slab([[-2.35, 2.5], [-1.5, 4.35], [-2.55, 3.55]], -.12, .42), N), 3);
+  const crack = new Parts(), run = (pts, z) => { for (let i = 0; i < pts.length - 1; i++) { const [x, y] = pts[i], [u, v] = pts[i + 1], l = Math.hypot(u - x, v - y); crack.add(plate(.09 + .06 * (i % 2), l * 1.08, .05, { b: .01 }), '#120c10', [(x + u) / 2, (y + v) / 2, z], [0, 0, Math.atan2(v - y, u - x) - Math.PI / 2]); } };
+  for (const z of [.82, -.16]) { run([[1.6, 2.4], [.9, 1.5], [1.1, .6], [.3, .1], [.5, -.7]], z); run([[.9, 1.5], [-.3, 1.8], [-1.1, 1.1]], z); } for (const z of [.78, -.16]) { run([[.5, -1.2], [0, -2.2], [.6, -3.1]], z); run([[0, -2.2], [-1.0, -2.6]], z); }
   const cr = crack.build(undefined, null); cr.visible = false; G.add(cr); G.userData = { chunks, cracks: cr }; return G;
 }
 /** 0 whole, 1 cracked, 2 tip gone, 3 corner gone, 4 destroyed */
@@ -134,6 +193,8 @@ function customPlayer(c) {
 function customEnemy(c) {
   const rig = new Rig(pieces(c), 1, c.opts), eye = glow('#9dffb0', 2), fire = glow('#ff7a2a', 1.7), edge = glow('#ff9a45', 1.5), pads = {}, joints = {};
   for (const s of 'LR') { const sh = rig.j['sh' + s]; sh.add(pads[s] = c.piece('pad' + s)); sh.add(joints[s] = exposedJoint()); }
+  rig.shield = c.cfg.gameShield === false ? new THREE.Group() : goufShield();
+  rig.shield.position.set((c.bounds.elL?.max.x ?? 1.2) + .4, -c.foreLen * .55, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield);
   Object.assign(rig, { pads, joints, eye, fire, edge, smokeless: true, cleaver: cleaver(edge) }); if (c.cfg.gameWeapon !== false) gripGroup(rig, c).add(rig.cleaver); return rig;
 }
 export function makeHeron() {
@@ -221,7 +282,8 @@ export function makeThresher() {
     parts['foot' + s] = new Parts().add(plate(2.8, .5, 4.9, { b: .3 }), I, [0, -.6, .75]).add(dome(1.45, 1, .95, 1.75), O, [0, -.42, .95]).add(dome(1.0, 1.15, .85, 1), C, [0, -.42, 2.35]).build();
   }
   const rig = new Rig(parts, 1.05, { shX: 4.0 }); Object.assign(rig, { pads, joints, eye, fire, edge });
-  rig.cleaver = cleaver(edge); rig.j.haR.add(rig.cleaver); return rig;
+  rig.cleaver = cleaver(edge); rig.j.haR.add(rig.cleaver);
+  rig.shield = goufShield(); rig.shield.position.set(1.8, -1.8, 0); rig.shield.rotation.y = Math.PI / 2; rig.j.elL.add(rig.shield); return rig;
 }
 /** Furnace-heated cutter: a broad, straight slab of machine steel with a glowing edge (cutting side = -Y). */
 export function cleaver(edge = glow('#ff9a45', 1.4)) {

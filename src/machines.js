@@ -12,7 +12,7 @@ export const MACHINES = {
   thresher: { id: 'thresher', ...face('thresher', 'THRESHER', 'field machine, rebuilt for war'), about: ['Old machine, veteran pilot.', 'Long arc lash and a heavy blade. Steady hands, wide parry, hot engine.'], stats: { MACHINE: .5, PILOT: 1, RANGE: .55, BLADE: 1 },
     hp: 1150, ehp: 2200, eye: '#9dffb0', hurtEye: '#ff5a3c', scrap: ['#3f7470', '#e07a32', '#2b4a52'], trail: '#ff6a2a', cut: 'rival', arms: { R: 'BLADE ARM', L: 'LASH ARM' },
     run: 19, boost: 62, dash: 108, turn: 2.3, use: 29, regen: 40, overheat: 1.9, main: 'lash', lash: { cd: 3.2 }, gun: { name: 'REPEATER', kind: 'ebullet', n: 120, cd: .09, dmg: 9, speed: 340, regen: 7, lead: .9 },
-    shield: 300, guardRegen: 26, parry: .38, auto: 0, rookie: false, blade: { dmg: 78, heavy: 115, charge: 90, reach: 22.5, hreach: 25.5, len: .5 },
+    shield: 360, guardRegen: 0, parry: .38, auto: 0, rookie: false, blade: { dmg: 78, heavy: 115, charge: 90, reach: 22.5, hreach: 25.5, len: .5 },
     ai: { read: 1.7, feint: .16, spread: 1, near: [['slashA', 3], ['slashB', 1.4], ['heavy', 1.2], ['guard', 1.1], ['back', .8], ['circle', 1.2]], mid: [['lash', 2.7], ['rush', 2.4], ['gun', .9], ['strafe', .7], ['circle', 1], ['leap', .8]], far: [['gun', 1.5], ['strafe', .8], ['approach', 3], ['leap', .9]] } },
 };
 export const other = id => id === 'heron' ? 'thresher' : 'heron';

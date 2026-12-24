@@ -21,7 +21,7 @@ export class Enemy {
   repair() { const r = this.rig; this.scars.clear(); for (const s of ['R', 'L']) { const sh = r.j['sh' + s]; if (r.pads[s].parent !== sh) sh.add(r.pads[s]); r.pads[s].position.set(0, 0, 0); r.pads[s].rotation.set(0, 0, 0); r.pads[s].scale.set(1, 1, 1); r.joints[s].visible = false; if (sh.parent !== r.j.torso) r.j.torso.add(sh); sh.position.copy(r.shPos[s]); sh.scale.set(1, 1, 1); } r.eye.color.set(this.m.eye).multiplyScalar(2); if (r.shield) { r.shield.visible = true; setShield(r.shield, 0); } }
   reset() {
     const r = this.rig; this.repair();
-    Object.assign(this, { yaw: Math.PI, hp: this.max, bal: 0, balT: 0, exposed: null, poise: 0, state: 'idle', t: 0, dur: 1, move: null, strafe: 1, weaveT: 0, juice: DODGES, vent: 0, grounded: true, combo: 0, evadeCd: 0, glintT: 0, wall: 400 });
+    Object.assign(this, { yaw: Math.PI, hp: this.max, bal: 0, balT: 0, exposed: null, poise: 0, state: 'idle', t: 0, dur: 1, move: null, strafe: 1, weaveT: 0, juice: DODGES, vent: 0, grounded: true, combo: 0, evadeCd: 0, glintT: 0, wall: this.m.shield });
     this.pos.set(0, 0, 60); this.pos.y = this.g.world.floor(0, 60); this.vel.set(0, 0, 0); r.pose('idle'); r.snap(); r.arm?.(this.m.main === 'rifle' ? 'rifle' : 'saber'); this.lash.hide();
   }
   center() { return V(this.pos.x, this.pos.y + 11.5, this.pos.z); }
@@ -116,15 +116,15 @@ export class Enemy {
     for (const k of [.75, .5, .25]) if (was > this.max * k && this.hp <= this.max * k) { shed(g.fx, at, out, c, 6); g.fx.boom(at, .6); g.snd.boom(.5); g.stop = Math.max(g.stop, .06); if (k === .5) g.story.on('worn'); return; } if (Math.random() < .5) shed(g.fx, at, out, c, 1);
   }
   lashCut() { const g = this.g; g.story.on('cut'); this.lash.hide(); g.fx.sparks(g.player.eye.addScaledVector(g.player.aim, 11), 30, 50, ARC); g.snd.clash(); g.impact(.06, .4); this.go('hurt', 1); this.addBal(24); }
-  /** Wear on the carried shield (white machine only); returns true while it can still block. */
-  wearWall(n) { if (this.m.id !== 'heron') return; this.wall -= n; setShield(this.rig.shield, shieldStage(this.wall / 400)); if (this.wall <= 0) { this.rig.shield.visible = false; this.g.fx.boom(this.rig.world('elL', [1.4, -1.8, 0]), .5); this.g.snd.boom(.7); this.g.story.on('wallGone'); } }
+  /** Wear on the carried shield; hides and explodes it once depleted. */
+  wearWall(n) { if (!this.rig.shield) return; this.wall -= n; setShield(this.rig.shield, shieldStage(this.wall / this.m.shield)); if (this.wall <= 0) { this.rig.shield.visible = false; this.g.fx.boom(this.rig.world('elL', [1.4, -1.8, 0]), .5); this.g.snd.boom(.7); this.g.story.on('wallGone'); } }
   /** Caught by the player's lash. */
   snare() {
     const g = this.g, d = g.player.pos.clone().sub(this.pos).setY(0).normalize(); if (this.wall > 0 && (this.state === 'guard' || (this.loose() && Math.random() < g.diff.block * .6)) && d.dot(this.fwd) > .2) { this.go('guard', .5); this.wearWall(70); g.snd.clash(); g.fx.sparks(this.center().addScaledVector(d, 4), 24, 45, ARC); return 'block'; }
     this.hp = Math.max(1, this.hp - LASH.dmg); g.hitMark = 1; g.snd.hit(.8); g.impact(.07, .5); this.lash.hide(); if (this.state !== 'stagger') { this.go('snared', 1.6); this.addBal(16); } return 'hit';
   }
   takeShot(s) {
-    const g = this.g, d = g.player.pos.clone().sub(this.pos).setY(0).normalize(), beam = s.kind === 'beam'; if (this.state === 'guard' && this.wall > 0 && d.dot(this.fwd) > .3 && (!beam || Math.random() < .55)) { g.fx.sparks(s.p, beam ? 30 : 2, 50); if (beam) { g.snd.clash(); this.vel.addScaledVector(d, -30); this.addBal(12); } return; }
+    const g = this.g, d = g.player.pos.clone().sub(this.pos).setY(0).normalize(), beam = s.kind === 'beam'; if (this.state === 'guard' && this.wall > 0 && d.dot(this.fwd) > .3 && (!beam || Math.random() < .55)) { g.fx.sparks(s.p, beam ? 30 : 2, 50); this.wearWall(beam ? 110 : s.dmg * .7); if (beam) { g.snd.clash(); this.vel.addScaledVector(d, -30); this.addBal(12); } return; }
     const was = this.hp; this.hp = Math.max(1, this.hp - s.dmg); if (beam) { const d2 = s.v.clone().normalize(); this.wound('burn', s.p.clone().addScaledVector(d2, -14), s.p.clone().add(V(rand(-1.5, 1.5), rand(-2, 2), 0)), was); g.story.on('beam'); g.player.steady(.1); } this.addBal(beam ? 24 : s.dmg * .08); g.hitMark = beam ? 1 : .5;
     if (beam) { g.fx.boom(s.p, 1.05); g.snd.boom(.75); g.snd.hit(1); g.stat.beam++; g.stop = Math.max(g.stop, .05); g.shake(.35); this.vel.addScaledVector(d, -44); if (!['stagger', 'strike', 'leap'].includes(this.state) && (this.state !== 'wind' || !this.move.red) && this.flinch(.6)) this.go('hurt', .6); } else g.fx.sparks(s.p, 3, 24);
   }

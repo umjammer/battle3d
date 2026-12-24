@@ -1,7 +1,7 @@
 // First-person layers: the Heron's arms (vm scene) and the cockpit interior (its own scene).
 import * as THREE from 'three';
 import { Parts, plate, cyl, hull, glow, toonMat, outlineMat } from './toon.js';
-import { viewForearm, viewHand, rifle, shield, setShield, shieldStage, beamBlade, cleaver, BLADE_LEN } from './mech.js';
+import { viewForearm, viewHand, rifle, shield, goufShield, setShield, shieldStage, beamBlade, cleaver, BLADE_LEN } from './mech.js';
 import { Trail } from './fx.js';
 import { clamp, damp, lerp, easeOut } from './util.js';
 const v3 = a => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
@@ -20,7 +20,7 @@ export class Arms {
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.r = new THREE.Group(); this.root.add(this.r); const none = () => { const g = new THREE.Group(); g.userData = { chunks: [], cracks: g }; return g; };
     const kit = (id, gun, blade, sh, trail) => { const fl = viewForearm('L', id), fr = viewForearm('R', id); if (id === 'thresher') { const h = viewHand(id, 'L'); h.position.y = -3.4; fl.add(h); } if (id === 'thresher') blade.rotation.z = 1.05; return { id, hand: viewHand(id), rifle: gun, blade, fr, fl, sh, trail: new Trail(this.root, trail) }; };
-    this.kits = { heron: kit('heron', rifle(), beamBlade(), shield(), '#39c8ff'), thresher: kit('thresher', none(), cleaver(), none(), '#ff6a2a') }; for (const k of Object.values(this.kits)) { this.r.add(k.hand, k.rifle, k.blade); this.root.add(k.fr, k.fl, k.sh); } this.root.traverse(o => { o.frustumCulled = false; }); this.p = v3([4.2, -3.6, -8]); this.d = v3([0, 0, -1]); this.sp = v3([-5.5, -5, -8]); this.sq = new THREE.Euler();
+    this.kits = { heron: kit('heron', rifle(), beamBlade(), shield(), '#39c8ff'), thresher: kit('thresher', none(), cleaver(), goufShield(), '#ff6a2a') }; for (const k of Object.values(this.kits)) { this.r.add(k.hand, k.rifle, k.blade); this.root.add(k.fr, k.fl, k.sh); } this.root.traverse(o => { o.frustumCulled = false; }); this.p = v3([4.2, -3.6, -8]); this.d = v3([0, 0, -1]); this.sp = v3([-5.5, -5, -8]); this.sq = new THREE.Euler();
     this.flash = new THREE.PointLight('#58ccff', 0, 60, 1.2); this.scene.add(this.flash); this.bl = new THREE.PointLight('#58ccff', 0, 30, 1.2); this.scene.add(this.bl);
   }
   /** Put on the arms of one machine. */
@@ -40,12 +40,12 @@ export class Arms {
       let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])); tp = v3(a[1]).lerp(v3(b[1]), u); td = v3(a[2]).lerp(v3(b[2]), u).normalize(); rate = 45; if (this.ct >= 1) this.cut = -1;
     } else if (this.mode === 'saber') { const c = this.charge; tp = v3([lerp(4.3, 5.8, c), lerp(-3.3, -1.7, c) + breathe, lerp(-8, -6.3, c)]); td = v3([lerp(-.28, .85, c), lerp(1, .5, c), lerp(-.5, .35, c)]).normalize(); if (c > .05) { tp.x += Math.sin(s.t * 60) * .04 * c; tp.y += Math.cos(s.t * 53) * .04 * c; } if (this.old) { tp.lerp(v3([1.6, -2.2 + this.jolt, -8.8 + this.jolt * 1.6]), this.guard); td.lerp(v3([-.96, .3, -.12]), this.guard).normalize(); } if (s.lockb) { tp = v3([.8 + Math.sin(s.t * 47) * .15, -1.6, -8.5]); td = v3([-.75, .7, -.25]).normalize(); rate = 25; } }
     else { tp = v3([3.7 + s.sway[0] * 14, -3.5 + breathe + this.recoil * .6 + s.sway[1] * 14, -7.6 + this.recoil * 2.4]); td = v3([-.05 + s.sway[0], .02 + this.recoil * .38 + s.sway[1], -1]).normalize(); }
-    if (s.boost) { tp.y -= .35; tp.x += .3; } if (!this.old) tp.x += this.guard * .6; tp.x -= s.gf[0] * 1.1; tp.y -= s.gf[1] * .9; tp.z += s.gf[2] * .8; this.p.lerp(tp, 1 - Math.exp(-rate * dt)); this.d.lerp(td, 1 - Math.exp(-rate * dt)).normalize();
+    if (s.boost) { tp.y -= .35; tp.x += .3; } tp.x += this.guard * .6; tp.x -= s.gf[0] * 1.1; tp.y -= s.gf[1] * .9; tp.z += s.gf[2] * .8; this.p.lerp(tp, 1 - Math.exp(-rate * dt)); this.d.lerp(td, 1 - Math.exp(-rate * dt)).normalize();
     this.r.position.copy(this.p); if (this.mode === 'rifle') { this.r.up.copy(UP); this.r.lookAt(this.p.clone().add(this.d).applyMatrix4(this.root.matrixWorld)); } else this.r.quaternion.setFromUnitVectors(FWD, this.d);
     this.rifle.visible = this.mode === 'rifle'; this.blade.visible = this.mode === 'saber'; this.blade.scale.z = damp(this.blade.scale.z, this.mode === 'saber' ? 1 : .05, 16, dt); this.hand.rotation.y = 0;
     this.place(this.fr, v3([5.6, -6.4, -3.4]), this.p.clone());
     this.bits = this.bits.filter(b => { b.t += dt; b.v.y -= 30 * dt; b.d.position.addScaledVector(b.v, dt); b.d.rotation.x += b.s.x * dt; b.d.rotation.y += b.s.y * dt; b.d.rotation.z += b.s.z * dt; if (b.t > 1.6) this.root.remove(b.d); return b.t <= 1.6; }); this.jolt = damp(this.jolt, 0, 9, dt);
-    const g = this.guard, b = Math.max(0, this.cut >= 0 ? 1 : 0); const st = v3([lerp(-6.9, -1.9, g) - b * 1.2, lerp(-5.9, -1.9, g) + breathe - (s.boost ? .3 : 0) + (1 - this.hasShield) * -8, lerp(-9.2, -8.4, g)]); this.sp.lerp(st, 1 - Math.exp(-20 * dt)); this.sh.position.copy(this.sp); this.sh.position.z += this.jolt * 1.7; this.sh.position.y -= this.jolt * .5; this.sh.rotation.set(lerp(-.25, -.05, g), Math.PI + lerp(.75, .12, g), lerp(.25, .1, g)); this.sh.visible = !this.old && this.hasShield > .5; this.sh.scale.setScalar(.82);
+    const g = this.guard, b = Math.max(0, this.cut >= 0 ? 1 : 0); const st = v3([lerp(-6.9, -1.9, g) - b * 1.2, lerp(-5.9, -1.9, g) + breathe - (s.boost ? .3 : 0) + (1 - this.hasShield) * -8, lerp(-9.2, -8.4, g)]); this.sp.lerp(st, 1 - Math.exp(-20 * dt)); this.sh.position.copy(this.sp); this.sh.position.z += this.jolt * 1.7; this.sh.position.y -= this.jolt * .5; this.sh.rotation.set(lerp(-.25, -.05, g), Math.PI + lerp(.75, .12, g), lerp(.25, .1, g)); this.sh.visible = this.hasShield > .5; this.sh.scale.setScalar(.82);
     this.reach = Math.max(0, this.reach - dt * 2.2); this.lift = damp(this.lift, this.reach > .4 ? 1 : 0, 16, dt); this.place(this.fl, v3([-6, -7, -3]), this.sh.visible ? this.sp.clone().add(v3([0, -.4, 1.2])) : v3([lerp(-5.2, -3.9, this.lift), lerp(-4.6 + g * 2.4, -2.9, this.lift) + breathe, lerp(-7.3, -9.6, this.lift)]));
     if (this.cut >= 0 && this.ct > .28 && this.ct < .7) this.trail.push(this.p.clone().addScaledVector(this.d, 2), this.p.clone().addScaledVector(this.d, BLADE_LEN + 1.2)); this.trail.update(dt, .2);
     this.bl.position.copy(this.p).addScaledVector(this.d, 4); this.bl.intensity = this.mode === 'saber' ? 60 + this.charge * 160 + Math.random() * 14 : 0;
