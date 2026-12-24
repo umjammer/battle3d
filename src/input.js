@@ -1,10 +1,10 @@
 // DualShock 4 (Gamepad API) with keyboard + mouse fallback, merged into one action state.
 import { clamp } from './util.js';
-const ACTIONS = ['jump', 'boost', 'slash', 'heavy', 'vulcan', 'rifle', 'guard', 'lock', 'pause', 'back', 'up', 'down', 'left', 'right', 'reset'];
+const ACTIONS = ['jump', 'boost', 'slash', 'heavy', 'vulcan', 'rifle', 'guard', 'lock', 'pause', 'back', 'up', 'down', 'left', 'right', 'reset', 'volDown', 'volUp', 'mute'];
 // index tables: W3C "standard" layout, and the raw HID order some browsers expose
 const STD = { jump: 0, boost: 1, slash: 2, heavy: 3, lock: 4, vulcan: 5, guard: 6, rifle: 7, back: 8, pause: 9, reset: 11, up: 12, down: 13, left: 14, right: 15 };
 const RAW = { slash: 0, jump: 1, boost: 2, heavy: 3, lock: 4, vulcan: 5, guard: 6, rifle: 7, back: 8, pause: 9, reset: 11 };
-const KEYS = { Space: 'jump', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'slash', KeyR: 'heavy', KeyQ: 'vulcan', KeyF: 'rifle', KeyC: 'guard', Tab: 'lock', Escape: 'pause', KeyP: 'pause', Backspace: 'back', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyV: 'reset', Enter: 'jump' };
+const KEYS = { Space: 'jump', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'slash', KeyR: 'heavy', KeyQ: 'vulcan', KeyF: 'rifle', KeyC: 'guard', Tab: 'lock', Escape: 'pause', KeyP: 'pause', Backspace: 'back', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyV: 'reset', Enter: 'jump', Minus: 'volDown', BracketLeft: 'volDown', Equal: 'volUp', BracketRight: 'volUp', KeyM: 'mute' };
 const dz = (x, y) => { const m = Math.hypot(x, y); if (m < .14) return [0, 0]; const k = clamp((m - .14) / .82) / m; return [x * k, y * k]; };
 
 export class Input {

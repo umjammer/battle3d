@@ -1,9 +1,20 @@
 // Everything is synthesised at runtime: effects and an original, intensity-driven battle score.
 export class Sound {
-  ctx = null; intensity = 0; step = 0; next = 0; on = true;
+  ctx = null; intensity = 0; step = 0; next = 0; on = true; volume = .35; muted = false;
+  constructor() {
+    try {
+      const v = localStorage.getItem('rustwake.vol'); if (v !== null && !Number.isNaN(Number(v))) this.volume = Math.max(0, Math.min(1, Number(v)));
+      this.muted = localStorage.getItem('rustwake.mute') === '1';
+    } catch { /* storage unavailable */ }
+  }
+  gain() { return this.muted ? 0 : this.volume * .68; }
+  applyGain() { if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.gain(), this.ctx.currentTime, .02); }
+  setVolume(v) { this.volume = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20; if (this.volume > 0) this.muted = false; this.applyGain(); try { localStorage.setItem('rustwake.vol', String(this.volume)); localStorage.setItem('rustwake.mute', this.muted ? '1' : '0'); } catch { /* storage unavailable */ } }
+  stepVolume(d) { this.setVolume((this.muted && d > 0 ? 0 : this.volume) + d); }
+  toggleMute() { this.muted = !this.muted; this.applyGain(); try { localStorage.setItem('rustwake.mute', this.muted ? '1' : '0'); } catch { /* storage unavailable */ } }
   start() {
     if (this.ctx) { this.ctx.resume(); return; } const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    this.out = c.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 6; this.master = c.createGain(); this.master.gain.value = .68; this.out.connect(this.master).connect(c.destination);
+    this.out = c.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 6; this.master = c.createGain(); this.master.gain.value = this.gain(); this.out.connect(this.master).connect(c.destination);
     
     // everything outside the machine is heard through its hull: driven hard, thick at the bottom, muffled at the top. Cabin sounds stay dry.
     this.sfx = c.createGain(); this.sfx.gain.value = .9; const sat = c.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) cv[i] = Math.tanh((i / 512 - 1) * 1.9); sat.curve = cv; sat.oversample = '2x'; const low = c.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 110; low.gain.value = 5; this.hull = c.createBiquadFilter(); this.hull.type = 'lowpass'; this.hull.frequency.value = 18000; this.hull.Q.value = .4; this.sfx.connect(sat).connect(low).connect(this.hull).connect(this.out); this.cab = c.createGain(); this.cab.connect(this.out);

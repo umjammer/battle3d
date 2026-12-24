@@ -43,7 +43,7 @@ const FINAL = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, flash: {
       if(v.y<bars||v.y>1.-bars) c=vec3(0.); c*=1.-fade; gl_FragColor=vec4(c,1.); }` };
 
 class Game {
-  state = 'title'; stateT = 0; time = 0; slow = 1; slowT = 0; stop = 0; shakeA = 0; speed = 0; glitch = 0; hurt = 0; flashA = 0; impactA = 0; fade = 1; bars = 0; hitMark = 0; lines = []; tip = null; tips = []; card = null; clash = null; cine = null; di = 1; diff = DIFF[1]; paused = false; cutLen = .36; cut = null; still = 0; stat = {}; hitDir = null; fov = 62; side = 'heron'; boot = 9; clashAt = 0; loss = 0; gf = [0, 0, 0];
+  state = 'title'; stateT = 0; time = 0; slow = 1; slowT = 0; stop = 0; shakeA = 0; speed = 0; glitch = 0; hurt = 0; flashA = 0; impactA = 0; fade = 1; bars = 0; hitMark = 0; lines = []; tip = null; tips = []; card = null; clash = null; cine = null; di = 1; diff = DIFF[1]; paused = false; cutLen = .36; cut = null; still = 0; stat = {}; hitDir = null; fov = 62; side = 'heron'; boot = 9; clashAt = 0; loss = 0; gf = [0, 0, 0]; volT = 0;
   constructor() {
     const c = document.getElementById('gl'); this.r = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, .5, 4000); this.camera.rotation.order = 'YXZ'; this.vmCam = new THREE.PerspectiveCamera(62, 1, .1, 100); this.ckCam = new THREE.PerspectiveCamera(70, 1, .05, 20);
@@ -131,6 +131,10 @@ class Game {
   // ---------------------------------------------------------------- frame
   tick(raw) {
     const I = this.input; I.update(); if (I.device === 'pad' && I.pad?.buttons.some(b => b.pressed)) this.snd.start(); raw = Math.min(raw, .05);
+    this.volT = Math.max(0, this.volT - raw);
+    if (I.hit('volDown') || (this.paused && I.hit('left'))) { this.snd.stepVolume(-.1); this.volT = 1.8; this.snd.blip(660); }
+    if (I.hit('volUp') || (this.paused && I.hit('right'))) { this.snd.stepVolume(.1); this.volT = 1.8; this.snd.blip(880); }
+    if (I.hit('mute')) { this.snd.toggleMute(); this.volT = 1.8; if (!this.snd.muted) this.snd.blip(780); }
     if (this.state === 'fight' && I.hit('pause')) { this.paused = !this.paused; this.snd.blip(); } else if (this.paused && I.hit('back')) { this.paused = false; this.fx.clear(); this.lines = []; this.card = null; this.clash = null; this.enemy.reset(); this.player.reset(); this.set('title'); }
     Rig.slow = 1; if (this.paused) { I.takeMouse(); this.snd.loops(0, 0); this.snd.cabin({ on: false, turn: 0, load: 0, nerve: 0, t: 0 }); this.snd.intensity = 0; return; }
     this.slowT -= raw; if (this.slowT <= 0 && this.state !== 'sever') this.slow = 1; let dt = raw * this.slow; Rig.slow = this.slow; if (this.stop > 0) { this.stop -= raw; dt = 0; } const S = this.state, p = this.player, e = this.enemy; this.time += raw; this.stateT += S === 'sever' ? dt * (this.stateT > .3 && this.stateT < 1.15 ? 1.5 : 1.15) : dt;

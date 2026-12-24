@@ -21,6 +21,7 @@ export class Hud {
     const { g, w, h, u } = this; this.me = G.player.m; this.foe = G.enemy.m; g.setTransform(this.r, 0, 0, this.r, 0, 0); g.clearRect(0, 0, w, h); const L = this.lab = G.input.device === 'pad' ? PADL : KEYL;
     if (G.state === 'title') this.title(G); if (G.state === 'fight' && !G.paused) this.fight(G, L);
     if (G.state === 'result') this.result(G); if (G.state === 'lost') this.lost(G); if (G.cut) this.cutIn(G.cut, G); if (G.card) this.cardDraw(G.card, G); if (G.telop) this.telop(G.telop); if (G.boot < 2.4 && G.state === 'fight' && !G.paused) this.bootText(G); this.subs(G); if (G.paused) this.pause(G, L);
+    if (G.volT > 0 && G.state !== 'title' && !G.paused) { g.globalAlpha = clamp(G.volT * 2); this.volBar(G, w - 300 * u, 42 * u, 240 * u); g.globalAlpha = 1; }
     if (G.state === 'intro') this.text(`${L.jump}  SKIP`, w - 40 * u, h - 34 * u, 18 * u, WH, 'right');
   }
   subs(G) {
@@ -100,6 +101,12 @@ export class Hud {
   }
   /** Episode-title style card: one spaced line of type and a hairline, faded in and out. */
   cardDraw(c, G) { if (c.t < 0) return; const { g, w, h, u } = this, y = h * .4, k = easeOut(clamp(c.t / .35)); g.save(); g.globalAlpha = clamp(c.t / .15) * clamp((c.life - c.t) / .3); this.text(c.text, w / 2 + 6 * u, y, 60 * u, WH, 'center', F, 600, .06, (22 - 8 * k) * u); g.fillStyle = WH; g.fillRect(w / 2 - 260 * u * k, y + 42 * u, 520 * u * k, 1.5 * u); if (c.sub) this.text(c.sub, w / 2, y + 66 * u, 21 * u, WH, 'center', F, 500, .08, 1.5 * u); g.restore(); }
+  volBar(G, x, y, W) {
+    const u = this.u, s = G.snd, v = s.muted ? 0 : s.volume, pct = s.muted ? 'MUTE' : `${Math.round(s.volume * 100)}%`;
+    this.text('VOLUME', x, y, 18 * u, WH, 'left', F, 700); this.text(pct, x + W, y, 18 * u, s.muted ? RD : AM, 'right', M, 700);
+    this.bar(x, y + 14 * u, W, 11 * u, v, s.muted ? RD : CY, 'rgba(255,255,255,.18)');
+    this.text('- / +   M mute', x + W, y + 40 * u, 14 * u, '#aab4dc', 'right', M, 600);
+  }
   title(G) {
     const { g, w, h, u } = this; const gr = g.createLinearGradient(0, 0, w * .62, 0); gr.addColorStop(0, 'rgba(16,22,66,.86)'); gr.addColorStop(1, 'rgba(16,22,66,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); const x = 100 * u, Y = h * .5;
     this.text('RUSTWAKE', x - 4 * u, h * .215, 92 * u, WH, 'left', F, 600, 0, 16 * u); g.fillStyle = WH; g.fillRect(x, h * .235 + 56 * u, 640 * u, 1.5 * u); this.text('One frame. One blade. Take its arm.', x, h * .235 + 86 * u, 22 * u, WH, 'left', F, 500, 0);
@@ -109,11 +116,13 @@ export class Hud {
     this.text(['Slower tells, long openings, on-screen defence prompts.', 'The intended duel.', 'Fast tells, short openings, no prompts.'][G.di], x, h * .74 + 72 * u, 20 * u, WH, 'left', F, 500, 0);
     const L = this.lab; if (Math.sin(G.time * 4) > -.5) this.text(`${G.input.device === 'pad' ? '✕' : 'ENTER'}   LAUNCH`, x, h * .9, 40 * u, AM, 'left', F, 800, 0);
     this.text(G.input.pad ? 'Controller connected' : 'Press any button on the DualShock 4 to connect it, or use keyboard and mouse', x, h * .9 + 42 * u, 19 * u, G.input.pad ? CY : WH, 'left', F, 500, 0); notes.forEach((n, i) => this.text((n.ok ? n.text + (n.warn.length ? ` (${n.warn.length} notes, see viewer.html?who=${n.who})` : '') : 'Using the built-in machine. ' + n.text).slice(0, 170), x, h * .055 + i * 24 * u, 16 * u, n.ok ? CY : AM, 'left', F, 500, 0)); const b = G.best(); if (b) this.text(`Best time  ${fmt(b)}`, x + 430 * u, h * .74 + 24 * u, 19 * u, WH, 'left', F, 500, 0);
+    this.volBar(G, w - 300 * u, h * .055, 220 * u);
   }
   pause(G, L) {
     const { g, w, h, u } = this; g.fillStyle = 'rgba(16,22,66,.84)'; g.fillRect(0, 0, w, h); this.text('PAUSED', w / 2, 100 * u, 66 * u, WH, 'center', F, 800, 0);
     [['move', 'Walk'], ['look', 'Look / shift aim while locked'], ['jump', 'Jump; hold for thrusters'], ['boost', 'Quick dash; hold to boost'], ['rifle', this.me.lash ? 'Arc lash: hook it and drag it in' : 'Beam rifle'], ['vulcan', this.me.lash ? 'Repeater' : 'Vulcan guns'], ['slash', 'Saber combo, closes distance; cuts the lash'], ['heavy', 'Hold and release: charged lunge'], ['guard', `${this.me.lash ? 'Blade guard' : 'Shield'}; raise it just before a blade lands to parry`], ['lock', 'Toggle target lock']].forEach(([k, d], i) => { const y = (190 + i * 45) * u; this.text(L[k], w / 2 - 110 * u, y, 25 * u, AM, 'right', F, 700, 0); this.text(d, w / 2 - 80 * u, y, 25 * u, WH, 'left', F, 500, 0); });
-    this.text(`${L.pause} resume      ${G.input.device === 'pad' ? 'SHARE' : 'BACKSPACE'} quit to title`, w / 2, h - 120 * u, 24 * u, CY, 'center', F, 600, 0);
+    this.volBar(G, w / 2 - 160 * u, 668 * u, 320 * u);
+    this.text(`${L.pause} resume      ${G.input.device === 'pad' ? 'SHARE' : 'BACKSPACE'} quit to title`, w / 2, h - 100 * u, 24 * u, CY, 'center', F, 600, 0);
   }
   result(G) {
     const { g, w, h, u } = this, k = easeOut(clamp(G.stateT / .5)); g.fillStyle = `rgba(16,22,66,${.72 * k})`; g.beginPath(); g.moveTo(w, 0); g.lineTo(w, h); g.lineTo(w - 720 * u * k, h); g.lineTo(w - 560 * u * k, 0); g.fill(); if (k < 1) return; const x = w - 500 * u, s = G.stat; this.text('ARM SEVERED', x, h * .17, 46 * u, WH, 'left', F, 600, 0, 4 * u); this.text(s.arm || '', x, h * .17 + 46 * u, 22 * u, WH, 'left', F, 500, 0);
