@@ -1,5 +1,7 @@
 # RUSTWAKE
 
+<img alt="thumbnail" src="assets/thumbnail.jpg" width="320" />
+
 A cockpit-view mech duel in the style of Japanese robot animation. Break the other machine's balance, get in close, and
 take its arm. Either machine can be yours; the computer flies the other. Exchange them on the title or results screen.
 
